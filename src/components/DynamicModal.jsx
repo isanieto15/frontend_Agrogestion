@@ -261,6 +261,11 @@ export function DynamicModal({ isOpen, modalType, onClose, onSubmit, title, subm
                     {field.label}
                     {field.required && <span style={{ color: '#e74c3c' }}> *</span>}
                   </label>
+                  {field.description && field.type !== 'checkbox-group' && (
+                    <p style={{ margin: '-4px 0 8px', color: 'var(--text-light)', fontSize: '13px' }}>
+                      {field.description}
+                    </p>
+                  )}
 
                   {field.type === 'checkbox-group' ? (
                     <div

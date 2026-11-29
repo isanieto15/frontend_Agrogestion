@@ -537,6 +537,7 @@ export default function AdminPanel() {
       nombre: editingUser.nombre || '',
       apellidos: editingUser.apellidos || '',
       correo: editingUser.email || '',
+      correoRecuperacion: editingUser.correoRecuperacion || editingUser.email || '',
       rol: editingUser.rol?.toLowerCase() || '',
       modulos: Array.isArray(editingUser.modulos) ? editingUser.modulos : ['costos'],
       fincas: Array.isArray(editingUser.fincas) ? editingUser.fincas.map(Number).filter(Boolean) : [],
@@ -1597,6 +1598,8 @@ export default function AdminPanel() {
     const filterValue = filtroUsuario.trim().toLowerCase()
     const nombreCompleto = `${usuario.nombre || ''} ${usuario.apellidos || ''}`.trim().toLowerCase()
     return nombreCompleto.includes(filterValue)
+      || (usuario.email || '').toLowerCase().includes(filterValue)
+      || (usuario.correoRecuperacion || '').toLowerCase().includes(filterValue)
   })
 
   const activeUsuario = useMemo(
@@ -2261,9 +2264,10 @@ export default function AdminPanel() {
   }
 
   const handleRequestUserPasswordReset = async (usuario) => {
+    const recoveryEmail = usuario.correoRecuperacion || usuario.email
     const confirmation = await Swal.fire({
       title: 'Enviar código de restablecimiento',
-      text: `Se enviará un código de un solo uso a ${usuario.email}. El usuario elegirá su nueva contraseña desde “Olvidé mi contraseña”.`,
+      text: `Se enviará un código de un solo uso a ${recoveryEmail}. El usuario elegirá su nueva contraseña desde “Olvidé mi contraseña”.`,
       input: 'textarea',
       inputLabel: 'Motivo (opcional)',
       inputPlaceholder: 'No incluyas contraseñas ni información sensible.',
@@ -2364,6 +2368,7 @@ export default function AdminPanel() {
           nombre: normalizedFormData.nombre || '',
           apellidos: normalizedFormData.apellidos || '',
           correo: normalizedFormData.correo || '',
+          correoRecuperacion: normalizedFormData.correoRecuperacion || '',
           ...(!editingUser ? { contraseña: normalizedFormData.contraseña } : {}),
           rol: normalizedFormData.rol || '',
           modulos: Array.isArray(normalizedFormData.modulos) ? normalizedFormData.modulos : ['costos'],
@@ -3990,11 +3995,12 @@ export default function AdminPanel() {
               <table className="data-table">
                 <thead>
                   <tr className="table-title-row">
-                    <th colSpan={6}>Usuarios Registrados</th>
+                    <th colSpan={7}>Usuarios Registrados</th>
                   </tr>
                   <tr>
                     <th>Nombre</th>
                     <th>Email</th>
+                    <th>Correo de recuperación</th>
                     <th>Rol</th>
                     <th>Módulos</th>
                     <th>Contraseña</th>
@@ -4018,6 +4024,7 @@ export default function AdminPanel() {
                       >
                         <td data-field="nombre">{`${usuario.nombre} ${usuario.apellidos || ''}`.trim()}</td>
                         <td data-field="email">{usuario.email}</td>
+                        <td data-field="correo-recuperacion">{usuario.correoRecuperacion || usuario.email}</td>
                         <td data-field="rol">{usuario.rol}</td>
                         <td data-field="modulos">
                           {(usuario.modulos || [])
@@ -4031,7 +4038,7 @@ export default function AdminPanel() {
                               type="button"
                               className="btn-icon"
                               title="Enviar código de restablecimiento"
-                              aria-label={`Enviar código de restablecimiento a ${usuario.email}`}
+                              aria-label={`Enviar código de restablecimiento a ${usuario.correoRecuperacion || usuario.email}`}
                               onClick={(e) => {
                                 e.stopPropagation()
                                 handleRequestUserPasswordReset(usuario)
@@ -4102,7 +4109,7 @@ export default function AdminPanel() {
                   })}
                   {filteredUsers.length === 0 && (
                     <tr>
-                      <td colSpan={4} className="no-results-row">
+                      <td colSpan={7} className="no-results-row">
                         No se encontraron registros asociados.
                       </td>
                     </tr>
@@ -5280,7 +5287,7 @@ export default function AdminPanel() {
             <div className="config-section" style={{ marginTop: '20px' }}>
               <div className="config-card" style={{ display: 'block' }}>
                 <h3>Configuración de correo</h3>
-                <p>Configura el envío de códigos para recuperar contraseñas.</p>
+                <p>Configura el remitente SMTP. El destino de cada código se define en el campo “Correo de recuperación” de cada usuario.</p>
 
                 {emailConfigDetails?.activo ? (
                   <p role="status" style={{ color: '#237a3b', fontWeight: 600 }}>
@@ -5414,6 +5421,11 @@ export default function AdminPanel() {
                       {isTestingEmailConfig ? 'Enviando...' : 'Enviar correo de prueba'}
                     </button>
                   </div>
+                  <p style={{ fontSize: '13px', color: 'var(--text-light)', marginTop: '10px' }}>
+                    La prueba se envía al correo de la cuenta administradora con sesión iniciada
+                    {session?.email ? ` (${session.email})` : ''}, no necesariamente al remitente configurado.
+                    Si el servidor SMTP la acepta y no la recibes, revisa correo no deseado o spam.
+                  </p>
                 </form>
               </div>
             </div>

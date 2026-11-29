@@ -8,6 +8,43 @@ import ModalCloseButton from '../components/ModalCloseButton.jsx'
 import { normalizeRole } from '../utils/normalizeRole'
 import '../styles/login.css'
 
+function PasswordVisibilityToggle({ visible, label, onToggle }) {
+  const action = visible ? 'Ocultar' : 'Mostrar'
+
+  return (
+    <button
+      type="button"
+      className="toggle-password"
+      aria-label={`${action} ${label}`}
+      title={`${action} ${label}`}
+      onClick={onToggle}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width="20"
+        height="20"
+        stroke="currentColor"
+        strokeWidth="2"
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        {visible ? (
+          <>
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+            <line x1="1" y1="1" x2="23" y2="23" />
+          </>
+        ) : (
+          <>
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+            <circle cx="12" cy="12" r="3" />
+          </>
+        )}
+      </svg>
+    </button>
+  )
+}
+
 export default function Login() {
   const navigate = useNavigate()
 
@@ -28,6 +65,7 @@ export default function Login() {
   const [isLoading, setIsLoading] = useState(false)
   const [showResetModal, setShowResetModal] = useState(false)
   const [resetEmail, setResetEmail] = useState('')
+  const [resetLoginEmail, setResetLoginEmail] = useState('')
   const [resetError, setResetError] = useState('')
   const [resetSuccess, setResetSuccess] = useState('')
   const [resetStep, setResetStep] = useState('email')
@@ -38,6 +76,8 @@ export default function Login() {
   const [isResettingPassword, setIsResettingPassword] = useState(false)
   const [resetPassword, setResetPassword] = useState('')
   const [resetPasswordConfirm, setResetPasswordConfirm] = useState('')
+  const [showResetPassword, setShowResetPassword] = useState(false)
+  const [showResetPasswordConfirm, setShowResetPasswordConfirm] = useState(false)
   const [codeValidMessage, setCodeValidMessage] = useState('')
   const [resetEmailAvailable, setResetEmailAvailable] = useState(null)
 
@@ -56,7 +96,7 @@ export default function Login() {
     setIsLoading(true)
 
     const trimmedEmail = email.trim()
-    const trimmedPassword = password.trim()
+    const loginPassword = password
 
     if (!trimmedEmail) {
       window.alert('Ingrese el correo electrónico.')
@@ -64,13 +104,13 @@ export default function Login() {
       return
     }
 
-    if (!trimmedPassword) {
+    if (!loginPassword.trim()) {
       window.alert('Ingrese la contraseña.')
       setIsLoading(false)
       return
     }
 
-    const result = await loginUser(trimmedEmail.toLowerCase(), trimmedPassword)
+    const result = await loginUser(trimmedEmail.toLowerCase(), loginPassword)
 
     if (result.success) {
       const { id, email: userEmail, nombre, apellidos = '', role: rawRole, accessToken } = result.data
@@ -108,7 +148,8 @@ export default function Login() {
   const handleOpenResetModal = (e) => {
     e.preventDefault()
     setShowResetModal(true)
-    setResetEmail('')
+    setResetEmail(email.trim().toLowerCase())
+    setResetLoginEmail('')
     setResetError('')
     setResetSuccess('')
     setResetStep('email')
@@ -117,15 +158,20 @@ export default function Login() {
     setCodeValidMessage('')
     setResetPassword('')
     setResetPasswordConfirm('')
+    setShowResetPassword(false)
+    setShowResetPasswordConfirm(false)
   }
 
   const handleCloseResetModal = () => {
     setShowResetModal(false)
     setResetError('')
     setResetSuccess('')
+    setResetLoginEmail('')
     setCodeValidMessage('')
     setResetPassword('')
     setResetPasswordConfirm('')
+    setShowResetPassword(false)
+    setShowResetPasswordConfirm(false)
   }
 
   const handleSendResetCode = async () => {
@@ -149,7 +195,7 @@ export default function Login() {
 
     setCodeSentAt(Date.now())
     setResetStep('code')
-    setResetSuccess('Si el correo está registrado, recibirás un código de recuperación. Ingresa el código a continuación.')
+    setResetSuccess('Si la cuenta está registrada, enviaremos un código a su correo de recuperación. Revísalo y escribe el código aquí.')
   }
 
   const handleVerifyCode = async () => {
@@ -176,6 +222,7 @@ export default function Login() {
       }
 
       setResetStep('new-password')
+      setResetLoginEmail(response.data?.loginEmail || '')
       setCodeValidMessage(response.message || 'Código válido. Elige una contraseña nueva.')
     } finally {
       setIsVerifyingCode(false)
@@ -206,6 +253,8 @@ export default function Login() {
       }
 
       setResetStep('completed')
+      setEmail(resetLoginEmail || resetEmail.trim().toLowerCase())
+      setPassword('')
       setResetPassword('')
       setResetPasswordConfirm('')
       setCodeValidMessage('')
@@ -345,10 +394,13 @@ export default function Login() {
                   position: 'relative',
                 }}
               >
-                <ModalCloseButton onClose={handleCloseResetModal} />
+                <ModalCloseButton
+                  className="modal-close-button--floating reset-password-modal-close"
+                  onClose={handleCloseResetModal}
+                />
                 <h3 style={{ marginTop: 0, paddingRight: '52px', color: '#2f4f28' }}>Recuperar contraseña</h3>
                 <p style={{ marginBottom: '24px', lineHeight: '1.5' }}>
-                  Ingresa tu correo electrónico y, si está registrado, te enviaremos un código de 6 dígitos válido por 5 minutos.
+                  Ingresa el correo con el que inicias sesión en la cuenta. El código se enviará al correo de recuperación asociado y será válido por 5 minutos.
                 </p>
                 {resetEmailAvailable === false ? (
                   <p role="status" style={{ marginTop: '-12px', marginBottom: '20px', color: '#8a5a00', fontSize: '13px' }}>
@@ -368,7 +420,7 @@ export default function Login() {
                         autoComplete="email"
                         value={resetEmail}
                         onChange={(e) => setResetEmail(e.target.value)}
-                        placeholder="Correo registrado"
+                        placeholder="Correo de inicio de sesión"
                         style={{
                           width: '100%',
                           padding: '14px 18px',
@@ -457,42 +509,56 @@ export default function Login() {
                     <label style={{ display: 'block', marginBottom: '8px', fontWeight: 600 }} htmlFor="newResetPassword">
                       Nueva contraseña
                     </label>
-                    <input
-                      id="newResetPassword"
-                      type="password"
-                      autoComplete="new-password"
-                      minLength={8}
-                      value={resetPassword}
-                      onChange={(e) => setResetPassword(e.target.value)}
-                      placeholder="Mínimo 8 caracteres"
-                      style={{
-                        width: '100%',
-                        padding: '12px 14px',
-                        borderRadius: '8px',
-                        border: '1px solid #ccc',
-                        fontSize: '14px',
-                        marginBottom: '12px',
-                      }}
-                    />
+                    <div className="password-input-wrapper">
+                      <input
+                        id="newResetPassword"
+                        type={showResetPassword ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        minLength={8}
+                        value={resetPassword}
+                        onChange={(e) => setResetPassword(e.target.value)}
+                        placeholder="Mínimo 8 caracteres"
+                        style={{
+                          width: '100%',
+                          padding: '12px 14px',
+                          borderRadius: '8px',
+                          border: '1px solid #ccc',
+                          fontSize: '14px',
+                          marginBottom: '12px',
+                        }}
+                      />
+                      <PasswordVisibilityToggle
+                        visible={showResetPassword}
+                        label="nueva contraseña"
+                        onToggle={() => setShowResetPassword((visible) => !visible)}
+                      />
+                    </div>
                     <label style={{ display: 'block', marginBottom: '8px', fontWeight: 600 }} htmlFor="confirmResetPassword">
                       Confirmar nueva contraseña
                     </label>
-                    <input
-                      id="confirmResetPassword"
-                      type="password"
-                      autoComplete="new-password"
-                      minLength={8}
-                      value={resetPasswordConfirm}
-                      onChange={(e) => setResetPasswordConfirm(e.target.value)}
-                      placeholder="Repite la nueva contraseña"
-                      style={{
-                        width: '100%',
-                        padding: '12px 14px',
-                        borderRadius: '8px',
-                        border: '1px solid #ccc',
-                        fontSize: '14px',
-                      }}
-                    />
+                    <div className="password-input-wrapper">
+                      <input
+                        id="confirmResetPassword"
+                        type={showResetPasswordConfirm ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        minLength={8}
+                        value={resetPasswordConfirm}
+                        onChange={(e) => setResetPasswordConfirm(e.target.value)}
+                        placeholder="Repite la nueva contraseña"
+                        style={{
+                          width: '100%',
+                          padding: '12px 14px',
+                          borderRadius: '8px',
+                          border: '1px solid #ccc',
+                          fontSize: '14px',
+                        }}
+                      />
+                      <PasswordVisibilityToggle
+                        visible={showResetPasswordConfirm}
+                        label="confirmación de contraseña"
+                        onToggle={() => setShowResetPasswordConfirm((visible) => !visible)}
+                      />
+                    </div>
                     <button
                       type="button"
                       onClick={handleResetPassword}

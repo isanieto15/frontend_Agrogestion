@@ -29,6 +29,10 @@
   margin: 0 0 -44px auto;
 }
 
+.reset-password-modal-close {
+  transform: translateY(-28px);
+}
+
 .modal-close-button--header {
   position: relative;
   top: auto;

@@ -83,6 +83,15 @@ export const getModalConfig = (type) => {
           required: true,
         },
         {
+          name: 'correoRecuperacion',
+          label: 'Correo de recuperación',
+          type: 'email',
+          placeholder: 'Ej: personal@example.com',
+          description: 'Aquí se reciben los códigos. El correo anterior sigue siendo el identificador para iniciar sesión.',
+          required: true,
+          maxLength: 320,
+        },
+        {
           name: 'contraseña',
           label: 'Contraseña inicial',
           type: 'password',

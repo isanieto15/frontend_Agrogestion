@@ -4,12 +4,6 @@ import { resolveApiUrl } from './apiUrl.js';
 
 const API_URL = resolveApiUrl(import.meta.env.VITE_API_URL, import.meta.env.PROD);
 
-if (!API_URL) {
-  console.warn(
-    'VITE_API_URL no está definido. Las peticiones se harán al origen actual, lo que puede fallar en producción.'
-  );
-}
-
 // Crear instancia de axios
 const httpClient = axios.create({
   baseURL: API_URL,

@@ -16,6 +16,7 @@ test('user edit validates modules without requiring the create-only initial pass
     nombre: 'Admin',
     apellidos: 'Usuario',
     correo: 'admin@example.com',
+    correoRecuperacion: 'personal@example.com',
     rol: 'administrador',
     modulos: ['costos'],
     fincas: [],
@@ -25,4 +26,13 @@ test('user edit validates modules without requiring the create-only initial pass
 
   assert.equal(errors.contraseña, undefined)
   assert.equal(errors.modulos, undefined)
+})
+
+test('user recovery email is required and validated as an email address', () => {
+  const recoveryField = getModalConfig(MODAL_TYPES.USUARIO).fields
+    .find((field) => field.name === 'correoRecuperacion')
+
+  assert.equal(validateField(recoveryField, 'personal@example.com'), null)
+  assert.match(validateField(recoveryField, 'no-es-correo'), /correo no es válido/i)
+  assert.match(validateField(recoveryField, ''), /Correo de recuperación es requerido/)
 })
