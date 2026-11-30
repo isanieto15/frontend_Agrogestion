@@ -5268,57 +5268,69 @@ export default function AdminPanel() {
               {activeSection === 'configuracion' && <CatalogManagement />}
             </div>
 
-            <div className="config-section" style={{ marginTop: '20px' }}>
-              <div className="config-card" style={{ display: 'block' }}>
-                <h3>Configuración de correo</h3>
-                <p>Configura el remitente SMTP. Los códigos de “Olvidé mi contraseña” se envían al correo de cada usuario.</p>
+            <div className="config-section email-config-section">
+              <div className="email-config">
+                {(() => {
+                  const status = emailConfigDetails?.activo
+                    ? {
+                        tone: 'ok',
+                        label: 'Activo',
+                        detail: emailConfigDetails.fuente === 'environment'
+                          ? 'Configurado con variables de entorno.'
+                          : `Último envío correcto: ${emailConfigDetails.ultimo_envio_ok
+                            ? new Date(emailConfigDetails.ultimo_envio_ok).toLocaleString('es-CO')
+                            : 'sin fecha registrada'}.`,
+                      }
+                    : emailConfigDetails?.respaldoActivo
+                      ? { tone: 'ok', label: 'Activo', detail: 'Usando el respaldo de variables de entorno.' }
+                      : emailConfigDetails?.ultimo_error
+                        ? { tone: 'error', label: 'Con error', detail: emailConfigDetails.ultimo_error }
+                        : { tone: 'pending', label: 'Inactivo', detail: 'Guarda los datos y envía un correo de prueba para activarlo.' }
+                  return (
+                    <header className="email-config__header">
+                      <div className="email-config__icon" aria-hidden="true">✉️</div>
+                      <div className="email-config__heading">
+                        <h3>Correo de recuperación</h3>
+                        <p>
+                          Cuenta desde la que se envían los códigos de “Olvidé mi contraseña”.
+                          Cada código llega al correo del usuario que lo solicita.
+                        </p>
+                      </div>
+                      <div className="email-config__status" role="status">
+                        <span className={`email-config__badge email-config__badge--${status.tone}`}>
+                          {status.label}
+                        </span>
+                        <small>{status.detail}</small>
+                      </div>
+                    </header>
+                  )
+                })()}
 
-                {emailConfigDetails?.activo ? (
-                  <p role="status" style={{ color: '#237a3b', fontWeight: 600 }}>
-                    {emailConfigDetails.fuente === 'environment'
-                      ? 'Activo (variables de entorno)'
-                      : `Activo (último envío correcto: ${emailConfigDetails.ultimo_envio_ok
-                        ? new Date(emailConfigDetails.ultimo_envio_ok).toLocaleString('es-CO')
-                        : 'sin fecha registrada'})`}
-                  </p>
-                ) : emailConfigDetails?.respaldoActivo ? (
-                  <p role="status" style={{ color: '#237a3b', fontWeight: 600 }}>
-                    Activo (respaldo por variables de entorno)
-                  </p>
-                ) : emailConfigDetails?.ultimo_error ? (
-                  <p role="status" style={{ color: '#b42318', fontWeight: 600 }}>
-                    Con error: {emailConfigDetails.ultimo_error}
-                  </p>
-                ) : (
-                  <p role="status" style={{ color: '#8a5a00', fontWeight: 600 }}>
-                    Inactivo: falta probar
-                  </p>
-                )}
                 {emailConfigDetails?.respaldoActivo && emailConfigDetails?.ultimo_error ? (
-                  <p role="status" style={{ color: '#b42318' }}>
+                  <p className="email-config__message email-config__message--error" role="status">
                     La configuración guardada tiene un error: {emailConfigDetails.ultimo_error}
                   </p>
                 ) : null}
-
                 {emailConfigError ? (
-                  <p role="alert" style={{ color: '#b42318' }}>{emailConfigError}</p>
+                  <p className="email-config__message email-config__message--error" role="alert">{emailConfigError}</p>
                 ) : null}
                 {emailConfigNotice ? (
                   <p
+                    className={`email-config__message ${emailConfigNoticeIsError ? 'email-config__message--error' : 'email-config__message--success'}`}
                     role="status"
-                    style={{ color: emailConfigNoticeIsError ? '#b42318' : '#237a3b' }}
                   >
                     {emailConfigNotice}
                   </p>
                 ) : null}
 
-                <form onSubmit={handleSaveEmailConfig}>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
-                    <label style={{ display: 'grid', gap: '6px' }}>
-                      Correo remitente
+                <form className="email-config__form" onSubmit={handleSaveEmailConfig}>
+                  <div className="email-config__fields">
+                    <label className="email-config__field">
+                      <span>Correo remitente</span>
                       <input
                         type="email"
                         autoComplete="email"
+                        placeholder="ejemplo@gmail.com"
                         value={emailConfigForm.remitente}
                         onChange={(event) => setEmailConfigForm((previous) => ({
                           ...previous,
@@ -5327,8 +5339,8 @@ export default function AdminPanel() {
                         required
                       />
                     </label>
-                    <label style={{ display: 'grid', gap: '6px' }}>
-                      Contraseña de aplicación
+                    <label className="email-config__field">
+                      <span>Contraseña de aplicación</span>
                       <input
                         type="password"
                         autoComplete="new-password"
@@ -5337,19 +5349,25 @@ export default function AdminPanel() {
                           ...previous,
                           password: event.target.value,
                         }))}
-                        placeholder={emailConfigDetails?.tieneClave ? 'Deja vacío para conservarla' : 'Contraseña de aplicación'}
+                        placeholder={emailConfigDetails?.tieneClave ? 'Deja vacío para conservarla' : '16 caracteres de Google'}
                       />
                     </label>
                   </div>
-                  <p style={{ fontSize: '13px', color: '#555', marginTop: '8px' }}>
-                    En Google, activa la verificación en dos pasos y genera una contraseña de aplicación de 16 caracteres. No uses tu contraseña normal de Gmail. Se aceptan espacios en la contraseña de aplicación.
-                  </p>
 
-                  <details style={{ margin: '16px 0' }}>
-                    <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Configuración avanzada</summary>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px', marginTop: '12px' }}>
-                      <label style={{ display: 'grid', gap: '6px' }}>
-                        Host SMTP
+                  <div className="email-config__help">
+                    <strong>¿Cómo obtengo la contraseña de aplicación de Gmail?</strong>
+                    <ol>
+                      <li>Activa la verificación en dos pasos en tu cuenta de Google.</li>
+                      <li>Entra a <em>Contraseñas de aplicaciones</em> y genera una nueva.</li>
+                      <li>Copia los 16 caracteres aquí (con o sin espacios). No uses tu contraseña normal de Gmail.</li>
+                    </ol>
+                  </div>
+
+                  <details className="email-config__advanced">
+                    <summary>Configuración avanzada</summary>
+                    <div className="email-config__fields email-config__fields--advanced">
+                      <label className="email-config__field">
+                        <span>Host SMTP</span>
                         <input
                           type="text"
                           value={emailConfigForm.host}
@@ -5360,8 +5378,8 @@ export default function AdminPanel() {
                           required
                         />
                       </label>
-                      <label style={{ display: 'grid', gap: '6px' }}>
-                        Puerto SMTP
+                      <label className="email-config__field">
+                        <span>Puerto SMTP</span>
                         <input
                           type="number"
                           min="1"
@@ -5375,40 +5393,46 @@ export default function AdminPanel() {
                         />
                       </label>
                     </div>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '12px' }}>
-                      <input
-                        type="checkbox"
-                        checked={emailConfigForm.secure}
-                        onChange={(event) => setEmailConfigForm((previous) => ({
-                          ...previous,
-                          secure: event.target.checked,
-                        }))}
-                      />
-                      Conexión segura (TLS implícito; normalmente puerto 465)
-                    </label>
+                    <div className="email-config__secure">
+                      <div>
+                        <strong>Conexión segura</strong>
+                        <small>TLS implícito; normalmente con el puerto 465.</small>
+                      </div>
+                      <label className="toggle-switch">
+                        <input
+                          type="checkbox"
+                          aria-label="Conexión segura"
+                          checked={emailConfigForm.secure}
+                          onChange={(event) => setEmailConfigForm((previous) => ({
+                            ...previous,
+                            secure: event.target.checked,
+                          }))}
+                        />
+                        <span className="slider"></span>
+                      </label>
+                    </div>
                   </details>
 
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+                  <div className="email-config__actions">
                     <button
                       type="submit"
-                      className="btn-primary"
+                      className="btn-add btn-primary"
                       disabled={isSavingEmailConfig || !emailConfigDetails?.storageAvailable}
                     >
                       {isSavingEmailConfig ? 'Guardando...' : 'Guardar'}
                     </button>
                     <button
                       type="button"
-                      className="btn-secondary"
+                      className="email-config__button-secondary"
                       onClick={handleTestEmailConfig}
                       disabled={isTestingEmailConfig || !emailConfigDetails?.storageAvailable || !emailConfigDetails?.tieneClave}
                     >
                       {isTestingEmailConfig ? 'Enviando...' : 'Enviar correo de prueba'}
                     </button>
                   </div>
-                  <p style={{ fontSize: '13px', color: 'var(--text-light)', marginTop: '10px' }}>
-                    La prueba se envía al correo de la cuenta administradora con sesión iniciada
-                    {session?.email ? ` (${session.email})` : ''}, no necesariamente al remitente configurado.
-                    Si el servidor SMTP la acepta y no la recibes, revisa correo no deseado o spam.
+                  <p className="email-config__note">
+                    La prueba se envía al correo de la cuenta con sesión iniciada
+                    {session?.email ? ` (${session.email})` : ''}. Si no la recibes, revisa la carpeta de spam.
                   </p>
                 </form>
               </div>

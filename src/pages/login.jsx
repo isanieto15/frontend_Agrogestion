@@ -365,55 +365,69 @@ export default function Login() {
           </a>
 
           {showResetModal && (
-            <div
-              className="modal-overlay"
-              style={{
-                position: 'fixed',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                backgroundColor: 'rgba(0, 0, 0, 0.5)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                zIndex: 999,
-              }}
-            >
+            <div className="reset-modal__overlay" role="presentation">
               <div
-                className="modal-content"
-                style={{
-                  backgroundColor: 'white',
-                  borderRadius: '12px',
-                  padding: '32px',
-                  width: '100%',
-                  maxWidth: '420px',
-                  maxHeight: '90vh',
-                  overflowY: 'auto',
-                  boxShadow: '0 20px 40px rgba(0,0,0,0.2)',
-                  position: 'relative',
-                }}
+                className="reset-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="resetModalTitle"
               >
                 <ModalCloseButton
                   className="modal-close-button--floating reset-password-modal-close"
                   onClose={handleCloseResetModal}
                 />
-                <h3 style={{ marginTop: 0, paddingRight: '52px', color: '#2f4f28' }}>Recuperar contraseña</h3>
-                <p style={{ marginBottom: '24px', lineHeight: '1.5' }}>
-                  Ingresa el correo con el que inicias sesión en la cuenta. El código se enviará al correo de recuperación asociado y será válido por 5 minutos.
-                </p>
+
+                <header className="reset-modal__header">
+                  <div
+                    className={`reset-modal__icon ${resetStep === 'completed' ? 'reset-modal__icon--done' : ''}`}
+                    aria-hidden="true"
+                  >
+                    {resetStep === 'completed' ? '✓' : '🔑'}
+                  </div>
+                  <h3 id="resetModalTitle">
+                    {resetStep === 'completed' ? 'Contraseña actualizada' : 'Recuperar contraseña'}
+                  </h3>
+                  <p>
+                    {resetStep === 'email' && 'Ingresa el correo con el que inicias sesión. Te enviaremos un código válido por 5 minutos.'}
+                    {resetStep === 'code' && 'Revisa tu correo y escribe el código de 6 dígitos que te enviamos.'}
+                    {resetStep === 'new-password' && 'Elige una contraseña nueva de al menos 8 caracteres.'}
+                    {resetStep === 'completed' && 'Ya puedes iniciar sesión con tu nueva contraseña.'}
+                  </p>
+                </header>
+
+                {resetStep !== 'completed' && (
+                  <ol className="reset-modal__steps" aria-label="Pasos para recuperar la contraseña">
+                    {[
+                      { id: 'email', label: 'Correo' },
+                      { id: 'code', label: 'Código' },
+                      { id: 'new-password', label: 'Nueva contraseña' },
+                    ].map((step, index, steps) => {
+                      const currentIndex = steps.findIndex((item) => item.id === resetStep)
+                      const state = index < currentIndex ? 'done' : index === currentIndex ? 'active' : 'pending'
+                      return (
+                        <li
+                          key={step.id}
+                          className={`reset-modal__step reset-modal__step--${state}`}
+                          aria-current={state === 'active' ? 'step' : undefined}
+                        >
+                          <span className="reset-modal__step-dot">{state === 'done' ? '✓' : index + 1}</span>
+                          <span className="reset-modal__step-label">{step.label}</span>
+                        </li>
+                      )
+                    })}
+                  </ol>
+                )}
+
                 {resetEmailAvailable === false ? (
-                  <p role="status" style={{ marginTop: '-12px', marginBottom: '20px', color: '#8a5a00', fontSize: '13px' }}>
-                    Si el problema continúa, contacta al administrador.
+                  <p className="reset-modal__message reset-modal__message--warning" role="status">
+                    Si no recibes el código, contacta al administrador.
                   </p>
                 ) : null}
 
                 {resetStep === 'email' && (
-                  <>
-                    <div style={{ marginBottom: '16px' }}>
-                      <label style={{ display: 'block', marginBottom: '8px', fontWeight: 600 }} htmlFor="resetEmail">
-                        Correo electrónico
-                      </label>
+                  <div className="reset-modal__body">
+                    <div className="form-group">
+                      <label htmlFor="resetEmail">Correo electrónico</label>
                       <input
                         id="resetEmail"
                         type="email"
@@ -421,191 +435,116 @@ export default function Login() {
                         value={resetEmail}
                         onChange={(e) => setResetEmail(e.target.value)}
                         placeholder="Correo de inicio de sesión"
-                        style={{
-                          width: '100%',
-                          padding: '14px 18px',
-                          borderRadius: '12px',
-                          border: '2px solid #d9d9d9',
-                          fontSize: '14px',
-                          fontFamily: "var(--font-cuerpo, 'Poppins')",
-                          boxSizing: 'border-box',
-                          transition: 'all 0.3s ease',
-                          backgroundColor: '#fafafa',
-                          color: '#333',
-                          outline: 'none',
-                        }}
                       />
                     </div>
-
                     <button
                       type="button"
+                      className="login-btn reset-modal__button"
                       onClick={handleSendResetCode}
                       disabled={isSendingCode}
-                      style={{
-                        width: '100%',
-                        padding: '12px 14px',
-                        borderRadius: '8px',
-                        border: 'none',
-                        backgroundColor: '#2f4f28',
-                        color: 'white',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        marginBottom: '20px',
-                      }}
                     >
                       {isSendingCode ? 'Enviando...' : 'Enviar código'}
                     </button>
-                  </>
+                  </div>
                 )}
 
                 {resetStep === 'code' && (
-                  <div style={{ marginBottom: '20px' }}>
-                    <label style={{ display: 'block', marginBottom: '8px', fontWeight: 600 }} htmlFor="resetCode">
-                      Código de 6 dígitos
-                    </label>
-                    <input
-                      id="resetCode"
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      value={enteredCode}
-                      onChange={(e) => setEnteredCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                      placeholder="Ingresa el código"
-                      maxLength={6}
-                      style={{
-                        width: '100%',
-                        padding: '12px 14px',
-                        borderRadius: '8px',
-                        border: '1px solid #ccc',
-                        fontSize: '14px',
-                      }}
-                    />
+                  <div className="reset-modal__body">
+                    <div className="form-group">
+                      <label htmlFor="resetCode">Código de 6 dígitos</label>
+                      <input
+                        id="resetCode"
+                        className="reset-modal__code-input"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        value={enteredCode}
+                        onChange={(e) => setEnteredCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        placeholder="••••••"
+                        maxLength={6}
+                      />
+                      <small className="reset-modal__hint">El código caduca 5 minutos después de ser enviado.</small>
+                    </div>
                     <button
                       type="button"
+                      className="login-btn reset-modal__button"
                       onClick={handleVerifyCode}
                       disabled={isVerifyingCode}
-                      style={{
-                        width: '100%',
-                        padding: '12px 14px',
-                        borderRadius: '8px',
-                        border: 'none',
-                        backgroundColor: '#2f4f28',
-                        color: 'white',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        marginTop: '12px',
-                      }}
                     >
                       {isVerifyingCode ? 'Verificando...' : 'Verificar código'}
                     </button>
-                    <p style={{ marginTop: '12px', fontSize: '13px', color: '#555' }}>
-                      El código caduca 5 minutos después de ser enviado.
-                    </p>
                   </div>
                 )}
 
                 {resetStep === 'new-password' && (
-                  <div style={{ marginBottom: '20px' }}>
-                    <label style={{ display: 'block', marginBottom: '8px', fontWeight: 600 }} htmlFor="newResetPassword">
-                      Nueva contraseña
-                    </label>
-                    <div className="password-input-wrapper">
-                      <input
-                        id="newResetPassword"
-                        type={showResetPassword ? 'text' : 'password'}
-                        autoComplete="new-password"
-                        minLength={8}
-                        value={resetPassword}
-                        onChange={(e) => setResetPassword(e.target.value)}
-                        placeholder="Mínimo 8 caracteres"
-                        style={{
-                          width: '100%',
-                          padding: '12px 14px',
-                          borderRadius: '8px',
-                          border: '1px solid #ccc',
-                          fontSize: '14px',
-                          marginBottom: '12px',
-                        }}
-                      />
-                      <PasswordVisibilityToggle
-                        visible={showResetPassword}
-                        label="nueva contraseña"
-                        onToggle={() => setShowResetPassword((visible) => !visible)}
-                      />
+                  <div className="reset-modal__body">
+                    <div className="form-group">
+                      <label htmlFor="newResetPassword">Nueva contraseña</label>
+                      <div className="password-input-wrapper">
+                        <input
+                          id="newResetPassword"
+                          type={showResetPassword ? 'text' : 'password'}
+                          autoComplete="new-password"
+                          minLength={8}
+                          value={resetPassword}
+                          onChange={(e) => setResetPassword(e.target.value)}
+                          placeholder="Mínimo 8 caracteres"
+                        />
+                        <PasswordVisibilityToggle
+                          visible={showResetPassword}
+                          label="nueva contraseña"
+                          onToggle={() => setShowResetPassword((visible) => !visible)}
+                        />
+                      </div>
                     </div>
-                    <label style={{ display: 'block', marginBottom: '8px', fontWeight: 600 }} htmlFor="confirmResetPassword">
-                      Confirmar nueva contraseña
-                    </label>
-                    <div className="password-input-wrapper">
-                      <input
-                        id="confirmResetPassword"
-                        type={showResetPasswordConfirm ? 'text' : 'password'}
-                        autoComplete="new-password"
-                        minLength={8}
-                        value={resetPasswordConfirm}
-                        onChange={(e) => setResetPasswordConfirm(e.target.value)}
-                        placeholder="Repite la nueva contraseña"
-                        style={{
-                          width: '100%',
-                          padding: '12px 14px',
-                          borderRadius: '8px',
-                          border: '1px solid #ccc',
-                          fontSize: '14px',
-                        }}
-                      />
-                      <PasswordVisibilityToggle
-                        visible={showResetPasswordConfirm}
-                        label="confirmación de contraseña"
-                        onToggle={() => setShowResetPasswordConfirm((visible) => !visible)}
-                      />
+                    <div className="form-group">
+                      <label htmlFor="confirmResetPassword">Confirmar nueva contraseña</label>
+                      <div className="password-input-wrapper">
+                        <input
+                          id="confirmResetPassword"
+                          type={showResetPasswordConfirm ? 'text' : 'password'}
+                          autoComplete="new-password"
+                          minLength={8}
+                          value={resetPasswordConfirm}
+                          onChange={(e) => setResetPasswordConfirm(e.target.value)}
+                          placeholder="Repite la nueva contraseña"
+                        />
+                        <PasswordVisibilityToggle
+                          visible={showResetPasswordConfirm}
+                          label="confirmación de contraseña"
+                          onToggle={() => setShowResetPasswordConfirm((visible) => !visible)}
+                        />
+                      </div>
                     </div>
                     <button
                       type="button"
+                      className="login-btn reset-modal__button"
                       onClick={handleResetPassword}
                       disabled={isResettingPassword}
-                      style={{
-                        width: '100%',
-                        padding: '12px 14px',
-                        borderRadius: '8px',
-                        border: 'none',
-                        backgroundColor: '#2f4f28',
-                        color: 'white',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        marginTop: '12px',
-                      }}
                     >
                       {isResettingPassword ? 'Actualizando...' : 'Actualizar contraseña'}
                     </button>
                   </div>
                 )}
 
+                {resetError && (
+                  <p className="reset-modal__message reset-modal__message--error" role="alert">{resetError}</p>
+                )}
+                {resetSuccess && (
+                  <p className="reset-modal__message reset-modal__message--success" role="status">{resetSuccess}</p>
+                )}
+                {codeValidMessage && (
+                  <p className="reset-modal__message reset-modal__message--success" role="status">{codeValidMessage}</p>
+                )}
+
                 {resetStep === 'completed' && (
                   <button
                     type="button"
+                    className="login-btn reset-modal__button"
                     onClick={handleCloseResetModal}
-                    style={{
-                      width: '100%',
-                      padding: '12px 14px',
-                      borderRadius: '8px',
-                      border: 'none',
-                      backgroundColor: '#2f4f28',
-                      color: 'white',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
                   >
                     Volver al inicio de sesión
                   </button>
-                )}
-                {resetError && (
-                  <p style={{ color: '#e74c3c', marginBottom: '12px' }}>{resetError}</p>
-                )}
-                {resetSuccess && (
-                  <p style={{ color: '#2f4f28', marginBottom: '12px' }}>{resetSuccess}</p>
-                )}
-                {codeValidMessage && (
-                  <p style={{ color: '#2f4f28', marginBottom: '12px' }}>{codeValidMessage}</p>
                 )}
               </div>
             </div>

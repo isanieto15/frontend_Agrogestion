@@ -294,6 +294,243 @@ html.dark-mode .login-page .welcome-container {
     text-decoration: underline;
 }
 
+/* ===== MODAL: RECUPERAR CONTRASEÑA ===== */
+.reset-modal__overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(28, 43, 24, 0.55);
+    backdrop-filter: blur(4px);
+    animation: reset-modal-fade 0.2s ease;
+}
+
+.reset-modal {
+    position: relative;
+    width: 100%;
+    max-width: 440px;
+    max-height: 92vh;
+    overflow-y: auto;
+    padding: 36px 34px 30px;
+    border-radius: 26px;
+    background: var(--color-blanco);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+    font-family: var(--font-cuerpo);
+    animation: reset-modal-rise 0.25s ease;
+}
+
+.reset-modal__header {
+    text-align: center;
+    margin-bottom: 22px;
+}
+
+.reset-modal__icon {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 14px;
+    border-radius: 50%;
+    background: rgba(164, 172, 134, 0.25);
+    border: 2px solid rgba(71, 102, 60, 0.18);
+    font-size: 28px;
+}
+
+.reset-modal__icon--done {
+    background: var(--color-verde-oscuro);
+    border-color: var(--color-verde-oscuro);
+    color: var(--color-blanco);
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.reset-modal__header h3 {
+    margin: 0 0 8px;
+    color: var(--color-verde-oscuro);
+    font-family: var(--font-titulo);
+    font-size: 26px;
+    font-weight: 700;
+}
+
+.reset-modal__header p {
+    margin: 0 auto;
+    max-width: 340px;
+    color: var(--color-gris-oscuro);
+    font-size: 14px;
+    line-height: 1.55;
+}
+
+/* Indicador de pasos */
+.reset-modal__steps {
+    display: flex;
+    justify-content: space-between;
+    list-style: none;
+    margin: 0 0 24px;
+    padding: 0;
+    position: relative;
+}
+
+.reset-modal__steps::before {
+    content: '';
+    position: absolute;
+    top: 15px;
+    left: 16%;
+    right: 16%;
+    height: 2px;
+    background: var(--color-gris-claro);
+}
+
+.reset-modal__step {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.reset-modal__step-dot {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 2px solid var(--color-gris-claro);
+    background: var(--color-blanco);
+    color: var(--color-gris-oscuro);
+    font-size: 13px;
+    font-weight: 700;
+    transition: all 0.3s ease;
+}
+
+.reset-modal__step-label {
+    font-size: 12px;
+    color: var(--color-gris-oscuro);
+    text-align: center;
+}
+
+.reset-modal__step--active .reset-modal__step-dot {
+    border-color: var(--color-verde-oscuro);
+    background: var(--color-verde-oscuro);
+    color: var(--color-blanco);
+    box-shadow: 0 0 0 4px rgba(71, 102, 60, 0.15);
+}
+
+.reset-modal__step--active .reset-modal__step-label {
+    color: var(--color-verde-oscuro);
+    font-weight: 600;
+}
+
+.reset-modal__step--done .reset-modal__step-dot {
+    border-color: var(--color-verde-oliva);
+    background: var(--color-verde-oliva);
+    color: var(--color-blanco);
+}
+
+/* Cuerpo y campos (reutiliza .form-group y .login-btn del login) */
+.reset-modal__body .form-group {
+    margin-bottom: 18px;
+}
+
+.reset-modal__code-input {
+    text-align: center;
+    font-size: 24px !important;
+    font-weight: 600;
+    letter-spacing: 0.6em;
+    padding-left: calc(18px + 0.6em) !important;
+}
+
+.reset-modal__code-input::placeholder {
+    letter-spacing: 0.6em;
+    color: #c4c4c4;
+}
+
+.reset-modal__hint {
+    display: block;
+    margin-top: 8px;
+    color: var(--color-gris-oscuro);
+    font-size: 12px;
+    text-align: center;
+}
+
+.reset-modal__button {
+    margin-top: 4px;
+}
+
+.reset-modal__button:disabled {
+    cursor: wait;
+    opacity: 0.7;
+    transform: none;
+    box-shadow: none;
+}
+
+/* Mensajes */
+.reset-modal__message {
+    margin: 16px 0 0;
+    padding: 11px 14px;
+    border-radius: 12px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.reset-modal__message + .reset-modal__message {
+    margin-top: 10px;
+}
+
+.reset-modal__message--error {
+    background: #fdecec;
+    color: #8a1f25;
+}
+
+.reset-modal__message--success {
+    background: rgba(164, 172, 134, 0.22);
+    color: #2f4f28;
+}
+
+.reset-modal__message--warning {
+    margin: 0 0 18px;
+    background: #fff6e0;
+    color: #8a5a00;
+}
+
+.reset-modal__message ~ .reset-modal__button {
+    margin-top: 18px;
+}
+
+@keyframes reset-modal-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes reset-modal-rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 480px) {
+    .reset-modal {
+        padding: 30px 20px 24px;
+        border-radius: 20px;
+    }
+
+    .reset-modal__header h3 {
+        font-size: 22px;
+    }
+
+    .reset-modal__step-label {
+        font-size: 11px;
+    }
+
+    .reset-modal__code-input {
+        font-size: 20px !important;
+        letter-spacing: 0.4em;
+    }
+}
+
 /* ===== RESPONSIVE ===== */
 @media (max-width: 640px) {
     .container.login-page {
