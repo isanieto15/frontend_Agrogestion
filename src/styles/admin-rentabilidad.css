@@ -1,0 +1,499 @@
+/* ==========================================
+   SECCIÓN RENTABILIDAD (se apoya en admin-dashboard.css)
+   ========================================== */
+
+.rent {
+    /* Categorías de costo: orden fijo del catálogo, colores validados */
+    --rent-cat-0: #257de0;
+    --rent-cat-1: #f47230;
+    --rent-cat-2: #00b894;
+    --rent-cat-3: #f2a600;
+    --rent-cat-4: #ee7fac;
+    --rent-cat-5: #008a17;
+    --rent-cat-6: #6a4ce2;
+    --rent-cat-7: #ec4647;
+    --rent-cat-general: #9a9a9a;
+    /* Ganancia / pérdida (divergente) */
+    --rent-pos: #257de0;
+    --rent-neg: #dc3c3d;
+}
+
+html.dark-mode .rent {
+    --rent-cat-0: #338ced;
+    --rent-cat-1: #e76624;
+    --rent-cat-2: #00a888;
+    --rent-cat-3: #d28e05;
+    --rent-cat-4: #e24d8b;
+    --rent-cat-5: #0aac23;
+    --rent-cat-6: #9887ef;
+    --rent-cat-7: #eb6263;
+    --rent-cat-general: #6f7d74;
+    --rent-pos: #338ced;
+    --rent-neg: #eb6263;
+}
+
+.rent-cat-0 { background: var(--rent-cat-0); }
+.rent-cat-1 { background: var(--rent-cat-1); }
+.rent-cat-2 { background: var(--rent-cat-2); }
+.rent-cat-3 { background: var(--rent-cat-3); color: #0b0b0b !important; }
+.rent-cat-4 { background: var(--rent-cat-4); }
+.rent-cat-5 { background: var(--rent-cat-5); }
+.rent-cat-6 { background: var(--rent-cat-6); }
+.rent-cat-7 { background: var(--rent-cat-7); }
+.rent-cat-general { background: var(--rent-cat-general); }
+
+.dash-btn--solid {
+    background: #fff;
+    color: var(--primary-dark);
+    border-color: #fff;
+}
+
+.dash-btn--solid:hover:not(:disabled) {
+    background: #f1f6ef;
+}
+
+html.dark-mode .dash-btn--solid {
+    background: #7dffb0;
+    border-color: #7dffb0;
+    color: #0f2418;
+}
+
+.dash-btn--outline {
+    margin-top: 12px;
+    background: transparent;
+    color: var(--primary-color);
+    border-color: var(--primary-color);
+}
+
+.dash-btn--outline:hover:not(:disabled) {
+    background: var(--dash-soft);
+}
+
+html.dark-mode .dash-btn--outline {
+    color: #7dffb0;
+    border-color: #7dffb0;
+}
+
+.rent-muted {
+    color: var(--dash-muted);
+}
+
+.rent-warn {
+    color: var(--dash-warn);
+    font-weight: 600;
+}
+
+.rent-sub {
+    display: block;
+    font-size: 0.74rem;
+    font-weight: 400;
+    color: var(--dash-muted);
+}
+
+/* ---------- Lectura rápida ---------- */
+.rent-insights ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 10px;
+}
+
+.rent-insight {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--dash-soft);
+    border: 1px solid var(--dash-line);
+}
+
+.rent-insight__body {
+    flex: 1;
+    min-width: 0;
+}
+
+.rent-insight p {
+    margin: 0;
+    font-size: 0.88rem;
+    line-height: 1.45;
+}
+
+.rent-insight--bad { background: rgba(220, 60, 61, 0.07); border-color: rgba(220, 60, 61, 0.25); }
+.rent-insight--good { background: rgba(37, 125, 224, 0.07); border-color: rgba(37, 125, 224, 0.25); }
+
+.rent-insight .dash-link {
+    margin-top: 4px;
+}
+
+/* ---------- Ganancia divergente ---------- */
+.rent-swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+}
+
+.rent-swatch--pos { background: var(--rent-pos); }
+.rent-swatch--neg { background: var(--rent-neg); }
+
+.rent-div {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.rent-div li {
+    display: grid;
+    grid-template-columns: minmax(90px, 30%) 1fr 76px;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.86rem;
+}
+
+.rent-div__name {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rent-div__track {
+    position: relative;
+    height: 18px;
+}
+
+.rent-div__zero {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 1px;
+    background: var(--dash-muted);
+    opacity: 0.6;
+}
+
+.rent-div__bar {
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+}
+
+.rent-div__bar.is-pos {
+    background: var(--rent-pos);
+    border-radius: 0 4px 4px 0;
+}
+
+.rent-div__bar.is-neg {
+    background: var(--rent-neg);
+    border-radius: 4px 0 0 4px;
+}
+
+.rent-div__value {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.rent-div__value.is-positive { color: var(--dash-good); font-weight: 600; }
+.rent-div__value.is-negative { color: var(--dash-bad); font-weight: 600; }
+
+/* ---------- Estructura de costos (barra 100 %) ---------- */
+.rent-legend {
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.rent-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    margin-right: 6px;
+    vertical-align: -1px;
+}
+
+.rent-stack {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.rent-stack__head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.86rem;
+    margin-bottom: 5px;
+}
+
+.rent-stack__head span:first-child {
+    font-weight: 600;
+}
+
+.rent-stack__head span:last-child {
+    font-variant-numeric: tabular-nums;
+    color: var(--dash-muted);
+}
+
+.rent-stack__bar {
+    display: flex;
+    gap: 2px;
+    height: 20px;
+}
+
+.rent-stack__seg {
+    flex-basis: 0;
+    min-width: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #fff;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.rent-stack__seg:first-child { border-radius: 4px 0 0 4px; }
+.rent-stack__seg:last-child { border-radius: 0 4px 4px 0; }
+.rent-stack__seg:only-child { border-radius: 4px; }
+
+/* ---------- Controles de la tabla ---------- */
+.rent-chips {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.rent-chip {
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid var(--dash-line);
+    background: var(--dash-card);
+    color: var(--text-dark);
+    font: inherit;
+    font-size: 0.82rem;
+    cursor: pointer;
+}
+
+.rent-chip.is-active {
+    background: var(--primary-color);
+    border-color: var(--primary-color);
+    color: #fff;
+    font-weight: 600;
+}
+
+html.dark-mode .rent-chip.is-active {
+    background: #7dffb0;
+    border-color: #7dffb0;
+    color: #0f2418;
+}
+
+.rent-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    user-select: none;
+}
+
+.rent-toggle input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+}
+
+.rent-toggle__track {
+    position: relative;
+    width: 36px;
+    height: 20px;
+    border-radius: 999px;
+    background: var(--dash-track);
+    border: 1px solid var(--dash-line);
+    transition: background 0.15s ease;
+    flex-shrink: 0;
+}
+
+.rent-toggle__track::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    transition: transform 0.15s ease;
+}
+
+.rent-toggle input:checked + .rent-toggle__track {
+    background: var(--primary-color);
+}
+
+.rent-toggle input:checked + .rent-toggle__track::after {
+    transform: translateX(16px);
+}
+
+.rent-toggle input:focus-visible + .rent-toggle__track {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+.rent-toggle input:disabled + .rent-toggle__track {
+    opacity: 0.5;
+}
+
+/* ---------- Tabla ---------- */
+.rent-sort {
+    border: 0;
+    background: none;
+    padding: 0;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    color: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.rent-sort.is-active {
+    color: var(--text-dark);
+}
+
+.rent-sort span {
+    opacity: 0.6;
+}
+
+.rent-table td {
+    white-space: nowrap;
+}
+
+.rent-table tr.is-open td {
+    background: var(--dash-soft);
+    border-bottom-color: transparent;
+}
+
+.rent-chevron {
+    width: 24px;
+    color: var(--dash-muted);
+    text-align: center;
+}
+
+.rent-table tfoot td {
+    border-top: 2px solid var(--dash-line);
+    border-bottom: 0;
+    font-weight: 700;
+    padding-top: 14px;
+}
+
+.rent-detail-row td {
+    padding: 0 12px 16px;
+    background: var(--dash-soft);
+    white-space: normal;
+}
+
+.rent-detail {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    padding: 14px;
+    border-radius: 10px;
+    background: var(--dash-card);
+    border: 1px solid var(--dash-line);
+}
+
+.rent-detail__block h4 {
+    margin: 0 0 8px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--dash-muted);
+}
+
+.rent-kv {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.rent-kv li {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--dash-line);
+    font-size: 0.85rem;
+}
+
+.rent-kv li:last-child {
+    border-bottom: 0;
+}
+
+.rent-kv strong {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.rent-detail__meta {
+    margin: 10px 0 0;
+    font-size: 0.8rem;
+    color: var(--dash-muted);
+}
+
+.rent-note {
+    margin: 14px 0 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--dash-soft);
+    font-size: 0.83rem;
+    color: var(--dash-muted);
+}
+
+.rent-fill-muted {
+    background: var(--rent-cat-general) !important;
+}
+
+.rent .dash-bars__fill {
+    background: var(--rent-cat-1);
+}
+
+@media (max-width: 900px) {
+    .rent-detail {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 640px) {
+    .rent-div li {
+        grid-template-columns: 80px 1fr 64px;
+        gap: 6px;
+    }
+
+    .rent-insights ul {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .rent .dash-btn--solid {
+        flex-basis: 100%;
+    }
+
+    /* La tabla se desplaza en horizontal; el desglose queda fijo al ancho visible */
+    .rent-detail {
+        position: sticky;
+        left: 0;
+        width: calc(100vw - 96px);
+        box-sizing: border-box;
+    }
+}

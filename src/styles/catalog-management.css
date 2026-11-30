@@ -1,0 +1,599 @@
+/* ==========================================
+   CONFIGURACIÓN · OPCIONES DEL SISTEMA (catálogos)
+   ========================================== */
+
+.catalogs {
+    --cat-line: var(--border-color);
+    --cat-soft: rgba(74, 124, 89, 0.08);
+    --cat-active: rgba(74, 124, 89, 0.14);
+    --cat-muted: var(--text-light);
+    --cat-danger: #b3302f;
+    --cat-danger-soft: rgba(220, 60, 61, 0.08);
+
+    padding: 24px;
+    border: 1px solid var(--cat-line);
+    border-radius: 18px;
+    background: var(--bg-white);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
+    color: var(--text-dark);
+    font-family: var(--font-cuerpo);
+}
+
+html.dark-mode .catalogs {
+    --cat-line: rgba(125, 255, 176, 0.15);
+    --cat-soft: rgba(125, 255, 176, 0.06);
+    --cat-active: rgba(125, 255, 176, 0.13);
+    --cat-danger: #ff8a80;
+    --cat-danger-soft: rgba(255, 138, 128, 0.1);
+    background: #1e2f28;
+    color: #f3f4f6;
+}
+
+.catalogs__head h3 {
+    margin: 0 0 6px;
+    font-family: var(--font-titulo);
+    font-size: 1.35rem;
+}
+
+.catalogs__head p {
+    margin: 0 0 20px;
+    color: var(--cat-muted);
+    font-size: 0.92rem;
+}
+
+.catalogs__layout {
+    display: grid;
+    grid-template-columns: 230px minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+
+/* ---------- Navegación de listas ---------- */
+.catalogs__nav {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    position: sticky;
+    top: 16px;
+}
+
+.catalogs__nav-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.catalogs__nav-title {
+    padding: 0 10px 4px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--cat-muted);
+}
+
+.catalogs__nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 9px 10px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.9rem;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.12s ease;
+}
+
+.catalogs__nav-item:hover {
+    background: var(--cat-soft);
+}
+
+.catalogs__nav-item.is-active {
+    background: var(--cat-active);
+    font-weight: 600;
+    box-shadow: inset 3px 0 0 var(--primary-color);
+}
+
+html.dark-mode .catalogs__nav-item.is-active {
+    box-shadow: inset 3px 0 0 #7dffb0;
+}
+
+.catalogs__nav-item:focus-visible,
+.catalogs__icon-btn:focus-visible,
+.catalogs__btn:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+.catalogs__nav-icon {
+    width: 22px;
+    text-align: center;
+    flex-shrink: 0;
+}
+
+.catalogs__nav-label {
+    flex: 1;
+    min-width: 0;
+}
+
+.catalogs__nav-full {
+    display: none;
+}
+
+.catalogs__count {
+    min-width: 24px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--cat-soft);
+    color: var(--cat-muted);
+    font-size: 0.74rem;
+    font-weight: 600;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Panel ---------- */
+.catalogs__panel {
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid var(--cat-line);
+    border-radius: 14px;
+}
+
+.catalogs__panel-head {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    margin-bottom: 18px;
+}
+
+.catalogs__panel-icon {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: var(--cat-soft);
+    font-size: 1.35rem;
+    flex-shrink: 0;
+}
+
+.catalogs__panel-head h4 {
+    margin: 0 0 4px;
+    font-size: 1.1rem;
+}
+
+.catalogs__panel-head p {
+    margin: 0;
+    color: var(--cat-muted);
+    font-size: 0.86rem;
+    line-height: 1.45;
+}
+
+.catalogs__input {
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid var(--cat-line);
+    border-radius: 9px;
+    background: var(--bg-white);
+    color: var(--text-dark);
+    font: inherit;
+    font-size: 0.9rem;
+    box-sizing: border-box;
+}
+
+html.dark-mode .catalogs__input {
+    background: #17251f;
+    color: #f3f4f6;
+    border-color: rgba(255, 255, 255, 0.16);
+}
+
+.catalogs__input:focus {
+    outline: none;
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px rgba(74, 124, 89, 0.18);
+}
+
+.catalogs__add {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--cat-soft);
+    margin-bottom: 14px;
+}
+
+.catalogs__add .catalogs__input {
+    flex: 1 1 200px;
+}
+
+.catalogs__btn {
+    min-height: 40px;
+    padding: 0 16px;
+    border: 1px solid var(--cat-line);
+    border-radius: 9px;
+    background: var(--bg-white);
+    color: var(--text-dark);
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+html.dark-mode .catalogs__btn {
+    background: #17251f;
+    color: #f3f4f6;
+    border-color: rgba(255, 255, 255, 0.16);
+}
+
+.catalogs__btn--primary {
+    background: var(--primary-color);
+    border-color: var(--primary-color);
+    color: #fff;
+}
+
+html.dark-mode .catalogs__btn--primary {
+    background: #7dffb0;
+    border-color: #7dffb0;
+    color: #0f2418;
+}
+
+.catalogs__btn--danger {
+    background: #c0392b;
+    border-color: #c0392b;
+    color: #fff;
+}
+
+html.dark-mode .catalogs__btn--danger {
+    background: #e05a4f;
+    border-color: #e05a4f;
+    color: #fff;
+}
+
+.catalogs__btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+/* ---------- Mensajes ---------- */
+.catalogs__toast {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+    border-radius: 10px;
+    font-size: 0.88rem;
+    animation: catalogs-in 0.18s ease;
+}
+
+.catalogs__toast span:nth-child(2) {
+    flex: 1;
+}
+
+.catalogs__toast--success {
+    background: #e8f6ec;
+    color: #1f6a36;
+}
+
+.catalogs__toast--error {
+    background: #fdecec;
+    color: #8a1f25;
+}
+
+html.dark-mode .catalogs__toast--success { background: rgba(111, 208, 140, 0.14); color: #a7e8b9; }
+html.dark-mode .catalogs__toast--error { background: rgba(255, 138, 128, 0.14); color: #ffb4ad; }
+
+.catalogs__toast-close {
+    border: 0;
+    background: none;
+    color: inherit;
+    font-size: 1.2rem;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0.7;
+}
+
+/* ---------- Búsqueda ---------- */
+.catalogs__tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.catalogs__search {
+    flex: 1 1 200px;
+}
+
+.catalogs__filter {
+    flex: 0 1 220px;
+}
+
+.catalogs__total {
+    margin-left: auto;
+    font-size: 0.8rem;
+    color: var(--cat-muted);
+    white-space: nowrap;
+}
+
+/* ---------- Lista ---------- */
+.catalogs__group + .catalogs__group {
+    margin-top: 14px;
+}
+
+.catalogs__group-title {
+    margin: 0 0 6px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--cat-muted);
+}
+
+.catalogs__group-title span {
+    margin-left: 4px;
+    font-weight: 500;
+}
+
+.catalogs__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--cat-line);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.catalogs__item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding: 8px 10px 8px 14px;
+    border-bottom: 1px solid var(--cat-line);
+    transition: background 0.12s ease;
+}
+
+.catalogs__item:last-child {
+    border-bottom: 0;
+}
+
+.catalogs__item:hover {
+    background: var(--cat-soft);
+}
+
+.catalogs__item.is-editing {
+    background: var(--cat-soft);
+}
+
+.catalogs__item.is-confirming {
+    background: var(--cat-danger-soft);
+}
+
+.catalogs__item.is-new {
+    animation: catalogs-flash 2.2s ease;
+}
+
+.catalogs__item-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.catalogs__item-text strong {
+    font-size: 0.92rem;
+    font-weight: 600;
+}
+
+.catalogs__item-text small {
+    color: var(--cat-muted);
+    font-size: 0.8rem;
+    line-height: 1.4;
+}
+
+.catalogs__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+/* Los botones de fila se ven tenues y se destacan al pasar el mouse */
+.catalogs__row-actions {
+    opacity: 0.55;
+    transition: opacity 0.12s ease;
+}
+
+.catalogs__item:hover .catalogs__row-actions,
+.catalogs__row-actions:focus-within {
+    opacity: 1;
+}
+
+.catalogs__icon-btn {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    font-size: 1rem;
+    cursor: pointer;
+}
+
+.catalogs__icon-btn:hover {
+    background: var(--bg-white);
+    border-color: var(--cat-line);
+}
+
+html.dark-mode .catalogs__icon-btn:hover {
+    background: #17251f;
+}
+
+.catalogs__icon-btn--danger:hover {
+    background: var(--cat-danger-soft);
+    border-color: transparent;
+}
+
+.catalogs__confirm span {
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--cat-danger);
+}
+
+.catalogs__confirm .catalogs__btn {
+    min-height: 34px;
+    padding: 0 12px;
+}
+
+.catalogs__lock {
+    font-size: 0.78rem;
+    color: var(--cat-muted);
+    white-space: nowrap;
+}
+
+.catalogs__edit {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+}
+
+.catalogs__edit .catalogs__input {
+    flex: 1 1 180px;
+}
+
+.catalogs__hint {
+    flex-basis: 100%;
+    font-size: 0.74rem;
+    color: var(--cat-muted);
+}
+
+.catalogs__empty {
+    padding: 28px 12px;
+    border: 1px dashed var(--cat-line);
+    border-radius: 12px;
+    text-align: center;
+    color: var(--cat-muted);
+    font-size: 0.9rem;
+}
+
+.catalogs__skeleton {
+    height: 52px;
+    border-bottom: 1px solid var(--cat-line);
+    background: linear-gradient(90deg, var(--cat-soft) 25%, transparent 50%, var(--cat-soft) 75%);
+    background-size: 200% 100%;
+    animation: catalogs-shimmer 1.3s ease-in-out infinite;
+}
+
+.catalogs__footnote {
+    margin: 14px 0 0;
+    font-size: 0.8rem;
+    color: var(--cat-muted);
+}
+
+@keyframes catalogs-in {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: none; }
+}
+
+@keyframes catalogs-flash {
+    0%, 40% { background: rgba(74, 124, 89, 0.22); }
+    100% { background: transparent; }
+}
+
+@keyframes catalogs-shimmer {
+    to { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .catalogs__toast,
+    .catalogs__item.is-new,
+    .catalogs__skeleton {
+        animation: none;
+    }
+}
+
+/* En pantallas táctiles los botones siempre se ven */
+@media (hover: none) {
+    .catalogs__row-actions {
+        opacity: 1;
+    }
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 760px) {
+    .catalogs {
+        padding: 16px;
+    }
+
+    .catalogs__layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* Las listas pasan a ser una fila de pestañas desplazable */
+    .catalogs__nav {
+        position: static;
+        flex-direction: row;
+        gap: 6px;
+        overflow-x: auto;
+        padding-bottom: 6px;
+        scrollbar-width: thin;
+    }
+
+    .catalogs__nav-group {
+        flex-direction: row;
+        gap: 6px;
+    }
+
+    .catalogs__nav-title {
+        display: none;
+    }
+
+    .catalogs__nav-short {
+        display: none;
+    }
+
+    .catalogs__nav-full {
+        display: inline;
+    }
+
+    .catalogs__nav-item {
+        width: auto;
+        white-space: nowrap;
+        border: 1px solid var(--cat-line);
+        border-radius: 999px;
+        padding: 7px 12px;
+    }
+
+    .catalogs__nav-item.is-active {
+        box-shadow: none;
+        border-color: var(--primary-color);
+    }
+
+    .catalogs__panel {
+        padding: 14px;
+    }
+
+    .catalogs__add .catalogs__btn {
+        flex: 1 1 100%;
+    }
+
+    .catalogs__total {
+        margin-left: 0;
+    }
+}

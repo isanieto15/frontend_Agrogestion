@@ -20,7 +20,8 @@ import CatalogManagement from '../components/CatalogManagement'
 import AdminAudit from '../components/AdminAudit'
 import ReasonModal from '../components/ReasonModal'
 import { StateFilterMenu } from '../components/StateFilters'
-import { clearRentabilidadCharts, updateAdminDashboardCharts, updateRentabilidadCharts } from './admin/adminCharts'
+import AdminDashboard from '../components/AdminDashboard'
+import AdminRentabilidad from '../components/AdminRentabilidad'
 import { AdminReportTable } from './admin/AdminReportViews'
 import '../styles/dashboard.css'
 import '../styles/admin-panel.css'
@@ -549,12 +550,6 @@ export default function AdminPanel() {
 
   // Refs para elementos DOM y gráficos.
   const dashboardRequestIdRef = useRef(0)
-  const cpRef = useRef(null)
-  const ccRef = useRef(null)
-  const ccatRef = useRef(null)
-  const crRef = useRef(null)
-  const crdRef = useRef(null)
-  const cicRef = useRef(null)
 
   // Valida que el usuario tenga rol de admin; si no, lo redirige al login.
   useEffect(() => {
@@ -792,7 +787,7 @@ export default function AdminPanel() {
           return
         }
 
-        setDashboardData(null)
+        // Se conservan los datos anteriores mientras llegan los nuevos (el dashboard los atenúa).
         setDashboardError(null)
         setIsLoadingDashboard(true)
       try {
@@ -2802,98 +2797,6 @@ export default function AdminPanel() {
     return true
   }
 
-  const resumen = dashboardData?.summary || {
-    costos: 0,
-    ingresos: 0,
-    ganancia: 0,
-    produccionKg: 0,
-    cultivosActivos: 0,
-    cultivosFinalizados: 0,
-  }
-
-  // Ajuste: el dashboard debe operar únicamente con registros con estado_registro = 'ACTIVO'.
-  // El backend ya devuelve un resumen filtrado por activos; usamos ese resumen directo.
-  const dashboardRentabilidadRowsActivos = dashboardData?.rentability?.filter((row) => {
-    const raw = row.estado_registro ?? row.estadoRegistro ?? row.estado ?? row.activo
-    if (raw == null) return true
-    const s = String(raw).trim().toUpperCase()
-    if (s === '1' || s === 'TRUE' || s === 'T' || s === 'ACTIVO') return true
-    if (s === '0' || s === 'FALSE' || s === 'F' || s === 'ANULADO') return false
-    return s === 'ACTIVO'
-  }) || []
-
-  const dashboardResumenActivos = useMemo(() => resumen, [resumen])
-
-  const dashboardResumen = dashboardResumenActivos
-  const margin = dashboardResumen.ingresos > 0 ? (dashboardResumen.ganancia / dashboardResumen.ingresos) * 100 : 0
-
-  // Estandariza y filtra las series del dashboard para que TODO (tarjetas y gráficas)
-  // trabaje únicamente con registros con estado_registro = 'ACTIVO'.
-  // updateAdminDashboardCharts usa: productionTrend, costTrend, costByCategory y rentability.
-  const dashboardDataActivos = useMemo(() => {
-    if (!dashboardData) return null
-
-    const normalizeEstadoRegistro = (raw) => {
-      if (raw == null) return null
-      const s = String(raw).trim().toUpperCase()
-      if (s === '1' || s === 'TRUE' || s === 'T' || s === 'ACTIVO') return 'ACTIVO'
-      if (s === '0' || s === 'FALSE' || s === 'F' || s === 'ANULADO') return 'ANULADO'
-      // si viene ya como ACTIVO/ANULADO (o similar)
-      if (s === 'ACTIVO' || s === 'ANULADO') return s
-      return s
-    }
-
-    const rentabilityActivos = (dashboardData?.rentability || []).filter((row) => {
-      const raw = row.estado_registro ?? row.estadoRegistro ?? row.activo
-      if (raw == null) return true
-      return normalizeEstadoRegistro(raw) === 'ACTIVO'
-    })
-
-    // costTrend/productionTrend/costByCategory no traen estado_registro explícito en el chart.js,
-    // así que filtramos si vienen con estado_registro o estado.
-    const filterTrendActivos = (arr) => {
-      if (!Array.isArray(arr)) return []
-      return arr.filter((item) => {
-        const raw = item.estado_registro ?? item.estadoRegistro ?? item.estado ?? item.activo
-        // si no hay estado, no se elimina (fallback)
-        const norm = normalizeEstadoRegistro(raw)
-        return norm == null ? true : norm === 'ACTIVO'
-      })
-    }
-
-    const costByCategoryActivos = (dashboardData?.costByCategory || dashboardData?.costByCategories || []).filter((item) => {
-      const raw = item.estado_registro ?? item.estadoRegistro ?? item.estado ?? item.activo
-      const norm = normalizeEstadoRegistro(raw)
-      return norm == null ? true : norm === 'ACTIVO'
-    })
-
-    return {
-      ...dashboardData,
-      rentability: rentabilityActivos,
-      productionTrend: filterTrendActivos(dashboardData?.productionTrend),
-      costTrend: filterTrendActivos(dashboardData?.costTrend),
-      costByCategory: costByCategoryActivos,
-    }
-  }, [dashboardData])
-
-  const formatTrendChange = (trend = []) => {
-    if (!Array.isArray(trend) || trend.length < 2) return 'Sin datos históricos'
-    const previous = trend[trend.length - 2]?.value || 0
-    const current = trend[trend.length - 1]?.value || 0
-    if (previous === 0) {
-      return current === 0 ? 'Sin cambio reciente' : `Ultimo mes: +${Math.round(current)}%`
-    }
-    const diff = current - previous
-    const percent = Math.round((diff / previous) * 100)
-    const sign = diff >= 0 ? '+' : ''
-    return `${sign}${percent}% desde el mes pasado`
-  }
-
-  const costTrendText = formatTrendChange(dashboardData?.costTrend)
-  const productionTrendText = formatTrendChange(dashboardData?.productionTrend)
-  const ingresosSubtext = dashboardData?.productionTrend?.length > 1 ? productionTrendText : 'Basado en ingresos registrados'
-
-  const cultivosEnFinca = dashboardData?.cultivosEstado || []
 
   // Detalle completo del cultivo seleccionado (cuando se hace clic en uno).
   const detalleCultivo = selectedCultivoId ? Agro.getDetalleCultivo(selectedCultivoId) : null
@@ -3133,41 +3036,6 @@ export default function AdminPanel() {
       return true
     })
   }, [detalleCosechas, detalleCosechasEstado, cosechaFilterFechaDesde, cosechaFilterFechaHasta])
-  const rentabilidadRows = useMemo(() =>
-    (dashboardDataActivos?.rentability || dashboardData?.rentability || [])
-      .filter((row) => {
-        const raw = row.estado_registro ?? row.estadoRegistro ?? row.activo
-        if (raw == null) return true
-        const state = String(raw).trim().toUpperCase()
-        return !['0', 'FALSE', 'F', 'ANULADO', 'INACTIVO', 'DESACTIVADO', 'ELIMINADO'].includes(state)
-      })
-      .map((row) => {
-        const ingresos = Number(row.ingresos) || 0
-        const costo = Number(row.costo) || 0
-        const ganancia = Number(row.ganancia) || 0
-        const margen = row.margen != null && Number.isFinite(Number(row.margen))
-          ? Number(row.margen)
-          : ingresos > 0 ? (ganancia / ingresos) * 100 : 0
-
-        return { ...row, ingresos, costo, ganancia, margen }
-      }),
-    [dashboardData, dashboardDataActivos]
-  )
-
-  const rentabilidadTotals = useMemo(() => {
-    const rows = rentabilidadRows || []
-    const totalCosto = rows.reduce((acc, r) => acc + (Number(r.costo) || 0), 0)
-    const totalGanancia = rows.reduce((acc, r) => acc + (Number(r.ganancia) || 0), 0)
-    const totalIngresos = rows.reduce((acc, r) => acc + (Number(r.ingresos) || 0), 0)
-    const margen = totalIngresos > 0 ? (totalGanancia / totalIngresos) * 100 : 0
-    return {
-      totalCosto,
-      totalGanancia,
-      totalIngresos,
-      margen,
-    }
-  }, [rentabilidadRows])
-
   const etapasRows = (() => {
     // Filtrar por búsqueda y estado
     let etapasFiltradas = etapasCultivoOrdenadas.filter((etapa) => {
@@ -3244,73 +3112,6 @@ export default function AdminPanel() {
     })
   })()
 
-
-  // Cuando estamos en el dashboard, actualiza los gráficos usando el servicio adminCharts.
-  useEffect(() => {
-    if (activeSection !== 'dashboard' || !dashboardData) return
-    const activeDashboardData = dashboardDataActivos || dashboardData
-    const id = window.setTimeout(() => {
-      updateAdminDashboardCharts(activeDashboardData, {
-        chartProduccion: cpRef,
-        chartCostos: ccRef,
-        chartCategoriaCostos: ccatRef,
-        chartRentabilidad: crRef,
-      })
-    }, 120)
-    return () => window.clearTimeout(id)
-  }, [activeSection, dashboardData, dashboardDataActivos])
-
-  // Cuando estamos en la sección de rentabilidad, actualiza sus gráficos.
-  useEffect(() => {
-    const chartRefs = {
-      chartRentabilidadDetallada: crdRef,
-      chartComparativaIngresosCostos: cicRef,
-    }
-    if (activeSection !== 'rentabilidad') return
-    if (isLoadingDashboard || dashboardError || !dashboardData || rentabilidadRows.length === 0) {
-      clearRentabilidadCharts(chartRefs)
-      return
-    }
-    const activeDashboardData = dashboardDataActivos || dashboardData
-    const id = window.setTimeout(() => {
-      updateRentabilidadCharts(activeDashboardData, chartRefs)
-    }, 120)
-    return () => {
-      window.clearTimeout(id)
-      clearRentabilidadCharts(chartRefs)
-    }
-  }, [activeSection, dashboardData, dashboardDataActivos, dashboardError, isLoadingDashboard, rentabilidadRows.length])
-
-  // Escucha el evento de cambio de finca y actualiza los gráficos de la sección activa.
-  useEffect(() => {
-    const handler = () => {
-      if (!dashboardData) return
-      const activeDashboardData = dashboardDataActivos || dashboardData
-      if (activeSection === 'dashboard') {
-        window.setTimeout(() => {
-          updateAdminDashboardCharts(activeDashboardData, {
-            chartProduccion: cpRef,
-            chartCostos: ccRef,
-            chartCategoriaCostos: ccatRef,
-            chartRentabilidad: crRef,
-          })
-        }, 50)
-      }
-      if (activeSection === 'rentabilidad') {
-        window.setTimeout(() => {
-          updateRentabilidadCharts(activeDashboardData, {
-            chartRentabilidadDetallada: crdRef,
-            chartComparativaIngresosCostos: cicRef,
-          })
-        }, 50)
-      }
-      if (reportVisible && reportType) {
-        /* mismo tipo, datos actualizados al renderizar */
-      }
-    }
-    window.addEventListener('agro:fincaChanged', handler)
-    return () => window.removeEventListener('agro:fincaChanged', handler)
-  }, [activeSection, dashboardData, reportVisible, reportType])
 
   useEffect(() => {
     localStorage.setItem('activeSection', activeSection)
@@ -3519,46 +3320,18 @@ export default function AdminPanel() {
     }
   }
 
-  const recentActivities = dashboardData?.recentActivities || []
-  const alertItems = dashboardData?.alerts || []
-  const alertIcons = {
-    warning: '⚠️',
-    danger: '🚨',
-    info: 'ℹ️',
-    success: '✅',
+  const dashboardFincaNombre = fincas.find((f) => String(f.id) === String(fincaId))?.nombre || ''
+
+  // Abre el detalle de un cultivo desde el dashboard (tabla o alertas).
+  const openCultivoFromDashboard = (cultivoId) => {
+    const cultivo = cultivos.find((c) => String(c.id) === String(cultivoId))
+    if (cultivo) {
+      openCultivoDetalle(cultivo)
+    } else {
+      showNotification('Ese cultivo no está en la lista actual. Revísalo en la sección Cultivos.', 'info')
+      switchSection('cultivos')
+    }
   }
-
-  const cultivosEstadoCards = cultivosEnFinca.map((c) => {
-    const estadoLower = (c.estado || '').toLowerCase()
-    let badgeClass = 'active'
-    if (estadoLower === 'finalizado') badgeClass = 'completed'
-    if (estadoLower === 'perdido') badgeClass = 'lost'
-
-    const badgeText = estadoLower === 'finalizado' ? 'Finalizado' : estadoLower === 'perdido' ? 'Perdido' : 'Activo'
-
-    return (
-      <div key={c.id} className="cultivo-card">
-        <div className="cultivo-header">
-          <h4>{c.nombre}</h4>
-          <span className={`status-badge ${badgeClass}`}>{badgeText}</span>
-        </div>
-        <div className="cultivo-content">
-          <p>
-            <strong>Inicio:</strong> {c.fechaInicio || '--'}
-          </p>
-          <p>
-            <strong>Fin:</strong> {c.fechaFinal || '--'}
-          </p>
-          <p>
-            <strong>Ganancia:</strong> {Agro.formatCOP(c.ganancia)}
-          </p>
-          <p>
-            <strong>Costo:</strong> {Agro.formatCOP(c.costo)}
-          </p>
-        </div>
-      </div>
-    )
-  })
 
   return (
     <div className="container">
@@ -3660,179 +3433,27 @@ export default function AdminPanel() {
 
           {/* Sección de dashboard general con indicadores clave, gráficos y alertas. */}
           <section id="dashboard-section" className={`content-section ${activeSection === 'dashboard' ? 'active' : ''}`}>
-            {dashboardError ? (
-              <div className="dashboard-error" style={{ marginBottom: 16, color: '#c0392b' }}>
-                {dashboardError}
-              </div>
-            ) : null}
-            {isLoadingDashboard ? (
-              <div className="dashboard-loading" style={{ marginBottom: 16, color: '#34495e' }}>
-                Cargando información del dashboard...
-              </div>
-            ) : null}
-            <div className="dashboard-filters" style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', marginBottom: 16, alignItems: 'center' }}>
-              <div className="dashboard-filter-item" style={{ display: 'flex', flexDirection: 'column' }}>
-                <label htmlFor="dashboard-month" style={{ fontSize: '0.9rem', marginBottom: '4px' }}>Mes</label>
-                <select
-                  id="dashboard-month"
-                  value={dashboardMonth}
-                  onChange={(event) => setDashboardMonth(event.target.value)}
-                  style={{ padding: '8px', minWidth: '150px' }}
-                >
-                  {MONTH_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="dashboard-filter-item" style={{ display: 'flex', flexDirection: 'column' }}>
-                <label htmlFor="dashboard-year" style={{ fontSize: '0.9rem', marginBottom: '4px' }}>Año</label>
-                <select
-                  id="dashboard-year"
-                  value={dashboardYear}
-                  onChange={(event) => setDashboardYear(event.target.value)}
-                  style={{ padding: '8px', minWidth: '150px' }}
-                >
-                  {YEAR_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                style={{ marginTop: 20, height: '42px' }}
-                onClick={() => {
+            {activeSection === 'dashboard' ? (
+              <AdminDashboard
+                data={dashboardData}
+                isLoading={isLoadingDashboard}
+                error={dashboardError}
+                fincaNombre={dashboardFincaNombre}
+                month={dashboardMonth}
+                year={dashboardYear}
+                monthOptions={MONTH_OPTIONS}
+                yearOptions={YEAR_OPTIONS}
+                onMonthChange={setDashboardMonth}
+                onYearChange={setDashboardYear}
+                onClearFilters={() => {
                   setDashboardMonth('')
                   setDashboardYear('')
                 }}
-              >
-                Limpiar filtros
-              </button>
-            </div>
-            <div className="kpi-container">
-              <div className="kpi-card">
-                <div className="kpi-header">
-                  <h3>Costos</h3>
-                  <span className="icon">💸</span>
-                </div>
-                <div className="kpi-value">{Agro.formatCOP(dashboardResumen.costos)}</div>
-                <div className="kpi-subtext">{costTrendText}</div>
-              </div>
-
-              <div className="kpi-card">
-                <div className="kpi-header">
-                  <h3>Ingresos</h3>
-                  <span className="icon">📦</span>
-                </div>
-                <div className="kpi-value">{Agro.formatCOP(dashboardResumen.ingresos)}</div>
-                <div className="kpi-subtext">{ingresosSubtext}</div>
-              </div>
-
-              <div className="kpi-card">
-                <div className="kpi-header">
-                  <h3>Ganancia</h3>
-                  <span className="icon">📈</span>
-                </div>
-                <div className="kpi-value" id="kpiGananciaTotal">{Agro.formatCOP(dashboardResumen.ganancia)}</div>
-                <div className="kpi-subtext">Margen estimado</div>
-              </div>
-
-              <div className="kpi-card">
-                <div className="kpi-header">
-                  <h3>Producción Total</h3>
-                  <span className="icon">📦</span>
-                </div>
-                <div className="kpi-value" id="kpiProduccionTotal">{resumen.produccionKg.toLocaleString('es-CO')} kg</div>
-                <div className="kpi-subtext">Basado en cosechas registradas</div>
-              </div>
-            </div>
-
-            <div className="charts-grid">
-              <div className="chart-card">
-                <h3>Producción en el Tiempo</h3>
-                <div className="chart-wrapper">
-                  <canvas ref={cpRef} id="chartProduccion" />
-                </div>
-              </div>
-              <div className="chart-card">
-                <h3>Costos en el Tiempo</h3>
-                <div className="chart-wrapper">
-                  <canvas ref={ccRef} id="chartCostos" />
-                </div>
-              </div>
-              <div className="chart-card">
-                <h3>Costos por Categoría</h3>
-                <div className="chart-wrapper">
-                  <canvas ref={ccatRef} id="chartCategoriaCostos" />
-                </div>
-              </div>
-              <div className="chart-card">
-                <h3>Rentabilidad por Cultivo</h3>
-                <div className="chart-wrapper">
-                  <canvas ref={crRef} id="chartRentabilidad" />
-                </div>
-              </div>
-            </div>
-
-            <div className="cultivos-estado">
-              <h2>Estado de Cultivos</h2>
-              <div className="cultivos-grid" id="cultivosEstadoGrid">
-                {cultivosEstadoCards.length > 0 ? (
-                  cultivosEstadoCards
-                ) : (
-                  <p style={{ padding: 10, color: 'var(--text-light)' }}>Sin cultivos para la finca seleccionada.</p>
-                )}
-              </div>
-            </div>
-
-            <div className="timeline-section">
-              <h2>Actividades Recientes</h2>
-              <div className="timeline">
-                {recentActivities.length > 0 ? (
-                  recentActivities.map((activity, index) => (
-                    <div key={`${activity.type}-${activity.occurredAt}-${index}`} className="timeline-item">
-                      <div className="timeline-dot" />
-                      <div className="timeline-content">
-                        <h4>{activity.title}</h4>
-                        <p>{activity.description}</p>
-                        <time>{activity.occurredAt}</time>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <p style={{ padding: 10, color: 'var(--text-light)' }}>No hay actividades recientes para la finca seleccionada.</p>
-                )}
-              </div>
-            </div>
-
-            <div className="alerts-section">
-              <h2>Alertas y Advertencias</h2>
-              <div className="alerts-grid">
-                {alertItems.length > 0 ? (
-                  alertItems.map((alert, index) => (
-                    <div key={`${alert.type}-${index}`} className={`alert-card alert-${alert.type}`}>
-                      <span className="alert-icon">{alertIcons[alert.type] || 'ℹ️'}</span>
-                      <div className="alert-content">
-                        <h4>{alert.title}</h4>
-                        <p>{alert.message}</p>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="alert-card alert-info">
-                    <span className="alert-icon">ℹ️</span>
-                    <div className="alert-content">
-                      <h4>Sin alertas por el momento</h4>
-                      <p>La finca no reporta eventos críticos ni advertencias recientes.</p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
+                onRefresh={() => fetchDashboardData(fincaId, dashboardMonth, dashboardYear)}
+                onOpenCultivo={openCultivoFromDashboard}
+                onNavigate={switchSection}
+              />
+            ) : null}
           </section>
 
           {/* Sección de gestión de fincas: lista, búsqueda y botones de acción. */}
@@ -5440,79 +5061,28 @@ export default function AdminPanel() {
           </section>
 
           <section id="rentabilidad-section" className={`content-section ${activeSection === 'rentabilidad' ? 'active' : ''}`}>
-            <div className="section-header">
-              <h2>Análisis de Rentabilidad</h2>
-            </div>
-            {!isValidFincaId(fincaId) ? (
-              <div className="dashboard-error" role="status">Selecciona una finca válida para consultar su rentabilidad.</div>
-            ) : isLoadingDashboard ? (
-              <div className="dashboard-loading" role="status">Cargando análisis de rentabilidad...</div>
-            ) : dashboardError ? (
-              <div className="dashboard-error" role="alert">{dashboardError}</div>
-            ) : !dashboardData ? (
-              <div className="dashboard-empty" role="status">No se recibieron datos del dashboard.</div>
-            ) : rentabilidadRows.length === 0 ? (
-              <div className="dashboard-empty" role="status">No hay datos de costos o ingresos para analizar en esta finca.</div>
-            ) : (
-              <div className="reporte-resumen">
-                <div className="resumen-item">
-                  <label>Ingresos</label>
-                  <div className="valor">{Agro.formatCOP(rentabilidadTotals.totalIngresos)}</div>
-                </div>
-                <div className="resumen-item">
-                  <label>Costos</label>
-                  <div className="valor">{Agro.formatCOP(rentabilidadTotals.totalCosto)}</div>
-                </div>
-                <div className="resumen-item">
-                  <label>Ganancia</label>
-                  <div className="valor">{Agro.formatCOP(rentabilidadTotals.totalGanancia)}</div>
-                </div>
-                <div className="resumen-item">
-                  <label>Margen</label>
-                  <div className="valor">{rentabilidadTotals.margen.toFixed(1)}%</div>
-                </div>
-              </div>
-            )}
-            <div className="charts-grid" hidden={!dashboardData || isLoadingDashboard || Boolean(dashboardError) || rentabilidadRows.length === 0}>
-              <div className="chart-card">
-                <h3>Rentabilidad por Cultivo (%)</h3>
-                <div className="chart-wrapper">
-                  <canvas ref={crdRef} id="chartRentabilidadDetallada" />
-                </div>
-              </div>
-              <div className="chart-card">
-                <h3>Comparación: Ingresos vs Costos</h3>
-                <div className="chart-wrapper">
-                  <canvas ref={cicRef} id="chartComparativaIngresosCostos" />
-                </div>
-              </div>
-            </div>
-            <div className="table-container" hidden={!isValidFincaId(fincaId) || isLoadingDashboard || Boolean(dashboardError) || !dashboardData}>
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Cultivo</th>
-                    <th>Ingresos</th>
-                    <th>Costos</th>
-                    <th>Ganancia</th>
-                    <th>Margen (%)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rentabilidadRows.length === 0 ? (
-                    <tr><td colSpan={5} style={{ textAlign: 'center' }}>Sin datos de rentabilidad</td></tr>
-                  ) : rentabilidadRows.map((r, i) => (
-                    <tr key={i}>
-                      <td>{r.nombre || '--'}</td>
-                      <td>{Agro.formatCOP(r.ingresos)}</td>
-                      <td>{Agro.formatCOP(r.costo)}</td>
-                      <td>{Agro.formatCOP(r.ganancia)}</td>
-                      <td>{Number(r.margen || 0).toFixed(1)}%</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {activeSection === 'rentabilidad' ? (
+              !isValidFincaId(fincaId) ? (
+                <div className="dashboard-error" role="status">Selecciona una finca válida para consultar su rentabilidad.</div>
+              ) : (
+                <AdminRentabilidad
+                  fincaId={fincaId}
+                  fincaNombre={dashboardFincaNombre}
+                  month={dashboardMonth}
+                  year={dashboardYear}
+                  monthOptions={MONTH_OPTIONS}
+                  yearOptions={YEAR_OPTIONS}
+                  onMonthChange={setDashboardMonth}
+                  onYearChange={setDashboardYear}
+                  onClearFilters={() => {
+                    setDashboardMonth('')
+                    setDashboardYear('')
+                  }}
+                  onOpenCultivo={openCultivoFromDashboard}
+                  refreshKey={fincasRefresh}
+                />
+              )
+            ) : null}
           </section>
         </div>
       </main>
