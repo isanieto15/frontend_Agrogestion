@@ -48,6 +48,7 @@ import Header from '../components/Header'
 import Sidebar from '../components/Sidebar'
 import '../styles/admin-panel.css'
 import '../styles/worker-panel.css'
+import { getDefaultEstadoPagoId } from '../utils/estadoPago.js'
 
 const SECTION_TITLES = { inicio: 'Inicio', cultivos: 'Mis Cultivos' }
 const WORKER_SELECTED_FINCA_KEY = 'workerSelectedFincaId'
@@ -226,7 +227,9 @@ export default function WorkerPanel() {
     return section === 'inicio' ? 'Inicio - Mi panel' : SECTION_TITLES[section] || 'Inicio - Mi panel'
   })
   const [selectedCultivo, setSelectedCultivo] = useState(null)
-  const isSelectedCultivoFinalizado = String(selectedCultivo?.estado || '').trim().toLowerCase() === 'finalizado'
+  const selectedCultivoEstadoNombre = String(selectedCultivo?.estado || '').replace(/-/g, ' ').replace(/\s+/g, ' ').trim()
+  // Solo un cultivo "En proceso" admite etapas, costos y cosechas nuevas.
+  const isSelectedCultivoCerrado = Boolean(selectedCultivo) && selectedCultivoEstadoNombre.toLowerCase() !== 'en proceso'
 
   const [filterCat, setFilterCat] = useState('todos')
   const [filterEtapa, setFilterEtapa] = useState('todos')
@@ -564,8 +567,8 @@ export default function WorkerPanel() {
       })
       return
     }
-    if (isSelectedCultivoFinalizado) {
-      showNotification('No se pueden agregar etapas a un cultivo finalizado', 'warning')
+    if (isSelectedCultivoCerrado) {
+      showNotification('No se pueden agregar etapas a un cultivo que no está En proceso', 'warning')
       return
     }
 
@@ -831,8 +834,8 @@ export default function WorkerPanel() {
       })
       return
     }
-    if (isSelectedCultivoFinalizado) {
-      showNotification('No se pueden agregar cosechas a un cultivo finalizado', 'warning')
+    if (isSelectedCultivoCerrado) {
+      showNotification('No se pueden agregar cosechas a un cultivo que no está En proceso', 'warning')
       return
     }
 
@@ -1043,8 +1046,8 @@ export default function WorkerPanel() {
       })
       return
     }
-    if (isSelectedCultivoFinalizado) {
-      showNotification('No se pueden agregar costos a un cultivo finalizado', 'warning')
+    if (isSelectedCultivoCerrado) {
+      showNotification('No se pueden agregar costos a un cultivo que no está En proceso', 'warning')
       return
     }
 
@@ -1102,7 +1105,14 @@ export default function WorkerPanel() {
         estado_pago: estadosPago.map((estado) => ({ value: estado.id, label: estado.nombre })),
         subcategoria: [],
       })
-      setModalInitialData({ descripcion: '', valor: '', categoria: '', subcategoria: '', estado_pago: '' })
+      // En el detalle del cultivo el costo se registra como "Pagado" por defecto.
+      setModalInitialData({
+        descripcion: '',
+        valor: '',
+        categoria: '',
+        subcategoria: '',
+        estado_pago: getDefaultEstadoPagoId(estadosPago),
+      })
       setEditingCosto(null)
       setActiveCostoEtapaId(etapaId)
       setDynamicModalType(MODAL_TYPES.COSTO)
@@ -1164,6 +1174,10 @@ export default function WorkerPanel() {
       }
       if (!validFincaId || !formData.subcategoria || !formData.estado_pago) {
         showNotification('Completa la subcategoría y el estado de pago del costo', 'error')
+        return
+      }
+      if (selectedCultivo?.idfinca && Number(selectedCultivo.idfinca) !== Number(validFincaId)) {
+        showNotification('El cultivo no pertenece a la finca seleccionada', 'error')
         return
       }
       try {
@@ -1832,12 +1846,12 @@ export default function WorkerPanel() {
                     )
                   })()}
                 </div>
-                {isSelectedCultivoFinalizado && (
+                {isSelectedCultivoCerrado && (
                   <div className="detalle-cultivo-readonly-note">
                     <div className="readonly-note-icon">🔒</div>
                     <div className="readonly-note-content">
-                      <strong>Este cultivo está finalizado.</strong>
-                      <p>No se pueden agregar registros nuevos. Las etapas que estaban en proceso se cerraron automáticamente.</p>
+                      <strong>Este cultivo no está En proceso ({selectedCultivoEstadoNombre || 'sin estado'}).</strong>
+                      <p>No se pueden agregar etapas, costos ni cosechas. Todas sus etapas quedaron finalizadas.</p>
                     </div>
                   </div>
                 )}
@@ -1845,7 +1859,7 @@ export default function WorkerPanel() {
                 <div className="info-section" id="etapas-section">
                   <div className="section-info-header">
                     <h3>Etapas</h3>
-                    {!isSelectedCultivoFinalizado && (
+                    {!isSelectedCultivoCerrado && (
                       <button type="button" className="btn-add btn-primary" onClick={openAddEtapaModal}>
                         + Agregar Nueva Etapa
                       </button>
@@ -1920,7 +1934,7 @@ export default function WorkerPanel() {
                 <div className="info-section" id="cosechas-section">
                   <div className="section-info-header">
                     <h3>Cosechas</h3>
-                    {!isSelectedCultivoFinalizado && (
+                    {!isSelectedCultivoCerrado && (
                       <button type="button" className="btn-add btn-primary" onClick={handleOpenAgregarCosecha}>
                         + Agregar Nueva Cosecha
                       </button>
@@ -2011,7 +2025,7 @@ export default function WorkerPanel() {
                 <div className="info-section" id="costos-cultivo-section">
                   <div className="section-info-header">
                     <h3>Costos del Cultivo</h3>
-                    {!isSelectedCultivoFinalizado && (
+                    {!isSelectedCultivoCerrado && (
                       <button type="button" className="btn-add btn-primary" onClick={handleOpenAddCosto}>
                         + Agregar Nuevo Costo
                       </button>
@@ -2206,7 +2220,8 @@ export default function WorkerPanel() {
           initialData={modalInitialData}
           isEditing={isEditingModal}
           materiaPrimaContext={{
-            fincaId: selectedCultivo?.idfinca || validFincaId,
+            // Las salidas de Materia Prima son las de la finca en la que está posicionado el usuario.
+            fincaId: validFincaId,
             cultivoId: selectedCultivo?.id,
           }}
         />

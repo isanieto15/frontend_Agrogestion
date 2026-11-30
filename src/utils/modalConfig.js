@@ -83,21 +83,21 @@ export const getModalConfig = (type) => {
           required: true,
         },
         {
-          name: 'correoRecuperacion',
-          label: 'Correo de recuperación',
-          type: 'email',
-          placeholder: 'Ej: personal@example.com',
-          description: 'Aquí se reciben los códigos. El correo anterior sigue siendo el identificador para iniciar sesión.',
-          required: true,
-          maxLength: 320,
-        },
-        {
           name: 'contraseña',
           label: 'Contraseña inicial',
           type: 'password',
           placeholder: 'Mínimo 8 caracteres',
           required: true,
           createOnly: true,
+        },
+        {
+          name: 'nuevaContraseña',
+          label: 'Nueva contraseña',
+          type: 'password',
+          placeholder: 'Déjala vacía para no cambiarla',
+          description: 'Solo si quieres cambiarla. Se guarda cifrada: comunícasela al usuario por un medio seguro.',
+          required: false,
+          editOnly: true,
         },
         {
           name: 'rol',
@@ -408,7 +408,8 @@ export const normalizeModalTextFields = (data) => {
 
   return Object.entries(data).reduce((result, [key, value]) => {
     if (typeof value === 'string') {
-      if (key === 'contraseña' || key.toLowerCase().includes('password')) {
+      const lowerKey = key.toLowerCase()
+      if (lowerKey.includes('contraseña') || lowerKey.includes('password')) {
         result[key] = value
       } else {
         result[key] = value.trim().toLowerCase()

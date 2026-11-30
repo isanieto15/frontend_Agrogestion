@@ -4,7 +4,7 @@ import * as Agro from '../services/agroData'
 import { clearTokens } from '../services/authSession'
 import useAuthSession from '../hooks/useAuthSession'
 import useSounds from '../hooks/useSounds'
-import { logoutUser, fetchUsers, createUser, updateUser, deleteUser, changeUserState, requestUserPasswordReset } from '../services/authApi'
+import { logoutUser, fetchUsers, createUser, updateUser, deleteUser, changeUserState } from '../services/authApi'
 import { fetchCultivosEnProceso } from '../services/asignaciones-usuarioAPI'
 import {
   formatMateriaPrimaCOP,
@@ -38,6 +38,7 @@ import {
 } from '../services/emailConfigService'
 
 import { MODAL_TYPES, DEPARTAMENTOS, MUNICIPIOS_POR_DEPARTAMENTO, normalizeModalTextFields } from '../utils/modalConfig'
+import { getDefaultEstadoPagoId } from '../utils/estadoPago.js'
 import Swal from 'sweetalert2'
 
 // Nombres de secciones que se usan en la navegación del panel admin.
@@ -537,7 +538,6 @@ export default function AdminPanel() {
       nombre: editingUser.nombre || '',
       apellidos: editingUser.apellidos || '',
       correo: editingUser.email || '',
-      correoRecuperacion: editingUser.correoRecuperacion || editingUser.email || '',
       rol: editingUser.rol?.toLowerCase() || '',
       modulos: Array.isArray(editingUser.modulos) ? editingUser.modulos : ['costos'],
       fincas: Array.isArray(editingUser.fincas) ? editingUser.fincas.map(Number).filter(Boolean) : [],
@@ -1599,7 +1599,6 @@ export default function AdminPanel() {
     const nombreCompleto = `${usuario.nombre || ''} ${usuario.apellidos || ''}`.trim().toLowerCase()
     return nombreCompleto.includes(filterValue)
       || (usuario.email || '').toLowerCase().includes(filterValue)
-      || (usuario.correoRecuperacion || '').toLowerCase().includes(filterValue)
   })
 
   const activeUsuario = useMemo(
@@ -1845,7 +1844,8 @@ export default function AdminPanel() {
               subcategoria: [],
             })
 
-            setModalInitialData({})
+            // En el detalle del cultivo el costo se registra como "Pagado" por defecto.
+            setModalInitialData({ estado_pago: getDefaultEstadoPagoId(estadosPagoArray) })
             setShowDynamicModal(true)
           } catch (error) {
             console.error('Error validando cultivo para agregar costo:', error)
@@ -2263,39 +2263,6 @@ export default function AdminPanel() {
     })
   }
 
-  const handleRequestUserPasswordReset = async (usuario) => {
-    const recoveryEmail = usuario.correoRecuperacion || usuario.email
-    const confirmation = await Swal.fire({
-      title: 'Enviar código de restablecimiento',
-      text: `Se enviará un código de un solo uso a ${recoveryEmail}. El usuario elegirá su nueva contraseña desde “Olvidé mi contraseña”.`,
-      input: 'textarea',
-      inputLabel: 'Motivo (opcional)',
-      inputPlaceholder: 'No incluyas contraseñas ni información sensible.',
-      inputAttributes: { maxLength: 300 },
-      showCancelButton: true,
-      confirmButtonText: 'Enviar código',
-      cancelButtonText: 'Cancelar',
-      confirmButtonColor: '#4a7c59',
-      preConfirm: (value) => {
-        if (value && value.length > 300) {
-          Swal.showValidationMessage('El motivo no puede superar 300 caracteres.')
-          return false
-        }
-        return value || ''
-      },
-    })
-
-    if (!confirmation.isConfirmed) return
-
-    const response = await requestUserPasswordReset(usuario.id, confirmation.value)
-    if (!response.success) {
-      showNotification(response.message, 'error')
-      playError()
-      return
-    }
-    showNotification(response.message, 'success')
-  }
-
   // Elimina un cultivo después de pedir confirmación.
   const handleDeleteCultivo = async (id) => {
     playWarning()
@@ -2368,8 +2335,10 @@ export default function AdminPanel() {
           nombre: normalizedFormData.nombre || '',
           apellidos: normalizedFormData.apellidos || '',
           correo: normalizedFormData.correo || '',
-          correoRecuperacion: normalizedFormData.correoRecuperacion || '',
           ...(!editingUser ? { contraseña: normalizedFormData.contraseña } : {}),
+          ...(editingUser && normalizedFormData.nuevaContraseña
+            ? { nuevaContraseña: normalizedFormData.nuevaContraseña }
+            : {}),
           rol: normalizedFormData.rol || '',
           modulos: Array.isArray(normalizedFormData.modulos) ? normalizedFormData.modulos : ['costos'],
           fincas: Array.isArray(normalizedFormData.fincas) ? normalizedFormData.fincas.map(Number).filter(Boolean) : [],
@@ -2386,7 +2355,9 @@ export default function AdminPanel() {
           }
 
           setUsers((prev) => prev.map((usuario) => (usuario.id === response.data.id ? response.data : usuario)))
-          successMessage = `Usuario "${response.data.nombre} ${response.data.apellidos}" actualizado exitosamente`
+          successMessage = payload.nuevaContraseña
+            ? `Usuario "${response.data.nombre} ${response.data.apellidos}" actualizado. La nueva contraseña quedó guardada; comunícasela al usuario por un medio seguro.`
+            : `Usuario "${response.data.nombre} ${response.data.apellidos}" actualizado exitosamente`
         } else {
           // Crea un nuevo usuario.
           payload.modulos = Array.isArray(normalizedFormData.modulos) ? normalizedFormData.modulos : ['costos']
@@ -2428,6 +2399,30 @@ export default function AdminPanel() {
           return
         }
 
+        if (editingCultivo) {
+          // Advertir antes de sacar el cultivo de "En proceso": se cierran todas sus etapas.
+          const nombreEstado = (id) =>
+            String(estadoOptions.find((estado) => Number(estado.id) === Number(id))?.nombre || '').trim()
+          const estadoActual = nombreEstado(editingCultivo.idestado)
+          const estadoNuevo = nombreEstado(idestado)
+          if (
+            estadoActual.toLowerCase() === 'en proceso' &&
+            estadoNuevo &&
+            estadoNuevo.toLowerCase() !== 'en proceso'
+          ) {
+            const confirmation = await Swal.fire({
+              title: 'Cambiar estado del cultivo',
+              text: `Al pasar el cultivo a "${estadoNuevo}", todas sus etapas quedarán Finalizadas y no se podrán agregar más etapas, costos ni cosechas. ¿Desea continuar?`,
+              icon: 'warning',
+              showCancelButton: true,
+              confirmButtonText: 'Sí, cambiar estado',
+              cancelButtonText: 'Cancelar',
+              confirmButtonColor: '#dc3545',
+            })
+            if (!confirmation.isConfirmed) return
+          }
+        }
+
         try {
           if (editingCultivo) {
             // Actualizar cultivo existente
@@ -2445,7 +2440,10 @@ export default function AdminPanel() {
               return
             }
 
-            successMessage = `Cultivo "${nombre}" actualizado exitosamente`
+            const etapasFinalizadas = Number(resp?.data?.etapasFinalizadas || 0)
+            successMessage = etapasFinalizadas > 0
+              ? `Cultivo "${nombre}" actualizado. ${etapasFinalizadas} etapa(s) quedaron finalizadas.`
+              : `Cultivo "${nombre}" actualizado exitosamente`
             setEditingCultivo(null)
           } else {
             // Crear nuevo cultivo
@@ -2536,12 +2534,12 @@ export default function AdminPanel() {
               return
             }
             const cultivo = cultivos.find((crop) => Number(crop.id) === Number(selectedCultivoId))
-            if (!cultivo?.idfinca) {
-              showNotification('No se pudo determinar la finca del cultivo seleccionado', 'error')
+            if (!cultivo?.idfinca || Number(cultivo.idfinca) !== Number(fincaId)) {
+              showNotification('El cultivo no pertenece a la finca seleccionada', 'error')
               return
             }
             const result = await registerInventoryConsumption({
-              fincaId: Number(cultivo.idfinca),
+              fincaId: Number(fincaId),
               cultivoId: Number(selectedCultivoId),
               subcategoriaId: idsubcategoria,
               estadoPagoId: idestado_pago,
@@ -2901,8 +2899,11 @@ export default function AdminPanel() {
   const detalleCultivo = selectedCultivoId ? Agro.getDetalleCultivo(selectedCultivoId) : null
   const cultivoSeleccionado = selectedCultivoId ? cultivos.find((c) => c.id === selectedCultivoId) : null
   const isSelectedCultivoActivo = cultivoSeleccionado?.estado_registro === 'ACTIVO'
-  const isSelectedCultivoFinalizado = String(cultivoSeleccionado?.estado || '').trim().toLowerCase() === 'finalizado'
-  const canAddCultivoRecords = isSelectedCultivoActivo && !isSelectedCultivoFinalizado
+  const selectedCultivoEstadoNombre = String(cultivoSeleccionado?.estado || '').replace(/-/g, ' ').replace(/\s+/g, ' ').trim()
+  // Solo un cultivo activo y "En proceso" admite etapas, costos y cosechas nuevas.
+  const isSelectedCultivoEnProceso = selectedCultivoEstadoNombre.toLowerCase() === 'en proceso'
+  const isSelectedCultivoCerrado = isSelectedCultivoActivo && !isSelectedCultivoEnProceso
+  const canAddCultivoRecords = isSelectedCultivoActivo && isSelectedCultivoEnProceso
   const [etapasCultivo, setEtapasCultivo] = useState([])
   const [isLoadingEtapas, setIsLoadingEtapas] = useState(false)
   // (replaced by DynamicModal usage)
@@ -3591,9 +3592,8 @@ export default function AdminPanel() {
         fieldOptions={modalFieldOptions}
         initialData={dynamicModalInitialData}
         materiaPrimaContext={{
-          fincaId: activeSection === 'costos'
-            ? null
-            : (cultivos.find((crop) => Number(crop.id) === Number(selectedCultivoId))?.idfinca || fincaId),
+          // Las salidas de Materia Prima son las de la finca en la que está posicionado el usuario.
+          fincaId: activeSection === 'costos' ? null : Number(fincaId) || null,
           cultivoId: activeSection === 'costos' ? null : selectedCultivoId,
         }}
         onFieldChange={(name, value) => {
@@ -3995,12 +3995,11 @@ export default function AdminPanel() {
               <table className="data-table">
                 <thead>
                   <tr className="table-title-row">
-                    <th colSpan={7}>Usuarios Registrados</th>
+                    <th colSpan={6}>Usuarios Registrados</th>
                   </tr>
                   <tr>
                     <th>Nombre</th>
                     <th>Email</th>
-                    <th>Correo de recuperación</th>
                     <th>Rol</th>
                     <th>Módulos</th>
                     <th>Contraseña</th>
@@ -4024,7 +4023,6 @@ export default function AdminPanel() {
                       >
                         <td data-field="nombre">{`${usuario.nombre} ${usuario.apellidos || ''}`.trim()}</td>
                         <td data-field="email">{usuario.email}</td>
-                        <td data-field="correo-recuperacion">{usuario.correoRecuperacion || usuario.email}</td>
                         <td data-field="rol">{usuario.rol}</td>
                         <td data-field="modulos">
                           {(usuario.modulos || [])
@@ -4032,21 +4030,7 @@ export default function AdminPanel() {
                             .join(', ') || '--'}
                         </td>
                         <td data-field="contraseña">
-                          <span title="Las contraseñas no se pueden consultar; solo restablecer.">Protegida</span>
-                          {usuariosEstado === 'ACTIVO' && (
-                            <button
-                              type="button"
-                              className="btn-icon"
-                              title="Enviar código de restablecimiento"
-                              aria-label={`Enviar código de restablecimiento a ${usuario.correoRecuperacion || usuario.email}`}
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleRequestUserPasswordReset(usuario)
-                              }}
-                            >
-                              {'\uD83D\uDD11'}
-                            </button>
-                          )}
+                          <span title="La contraseña se guarda cifrada y no se puede consultar.">Protegida</span>
                         </td>
                         <td data-field="acciones">
                           <div className="action-buttons">
@@ -4308,12 +4292,12 @@ export default function AdminPanel() {
                     </div>
                   </div>
                 )}
-                {isSelectedCultivoFinalizado && (
+                {isSelectedCultivoCerrado && (
                   <div className="detalle-cultivo-readonly-note">
                     <div className="readonly-note-icon">🔒</div>
                     <div className="readonly-note-content">
-                      <strong>Este cultivo está finalizado.</strong>
-                      <p>No se pueden agregar registros nuevos. Las etapas que estaban en proceso se cerraron automáticamente.</p>
+                      <strong>Este cultivo no está En proceso ({selectedCultivoEstadoNombre || 'sin estado'}).</strong>
+                      <p>No se pueden agregar etapas, costos ni cosechas. Todas sus etapas quedaron finalizadas.</p>
                     </div>
                   </div>
                 )}
@@ -5287,7 +5271,7 @@ export default function AdminPanel() {
             <div className="config-section" style={{ marginTop: '20px' }}>
               <div className="config-card" style={{ display: 'block' }}>
                 <h3>Configuración de correo</h3>
-                <p>Configura el remitente SMTP. El destino de cada código se define en el campo “Correo de recuperación” de cada usuario.</p>
+                <p>Configura el remitente SMTP. Los códigos de “Olvidé mi contraseña” se envían al correo de cada usuario.</p>
 
                 {emailConfigDetails?.activo ? (
                   <p role="status" style={{ color: '#237a3b', fontWeight: 600 }}>

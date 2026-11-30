@@ -3,6 +3,7 @@ import { fetchAuditEvent, fetchAuditEvents } from '../services/auditoriaService'
 import ModalCloseButton from './ModalCloseButton.jsx';
 
 const MODULE_LABELS = {
+  FINCAS: 'Fincas',
   CULTIVOS: 'Cultivos y etapas',
   COSTOS: 'Costos',
   COSECHAS: 'Cosechas',
@@ -25,10 +26,12 @@ const ACTION_LABELS = {
 };
 
 const ENTITY_LABELS = {
+  finca: 'Finca',
   usuario: 'Usuario',
   usuario_cultivo: 'Asignación de usuario a cultivo',
   usuario_finca: 'Asignación de usuario a finca',
-  usuario_modulos: 'Acceso de usuario a módulo',
+  usuario_modulo: 'Acceso de usuario a módulo',
+  usuario_modulos: 'Acceso de usuario a módulo (anterior)',
   cultivo: 'Cultivo',
   etapa_cultivo: 'Etapa de cultivo',
   etapas: 'Catálogo de etapas',
@@ -89,6 +92,7 @@ const FIELD_LABELS = {
   telefono: 'Teléfono',
   identificacion: 'Identificación',
   id_roles: 'Rol',
+  idmodulo: 'Módulo asignado',
   id_modulo: 'Módulo asignado',
   codigo_contable: 'Código contable',
   incluir_costo_unitario: 'Incluir en costo unitario',
@@ -128,7 +132,7 @@ const RELATED_FIELD_MAP = {
   idunidadmedida: 'unidades',
   idtipoprecio: 'tiposPrecio',
   id_roles: 'roles',
-  id_modulo: 'modulos',
+  idmodulo: 'modulos',
   usuarioId: 'usuarios',
   fincaId: 'fincas',
   cultivoId: 'cultivos',

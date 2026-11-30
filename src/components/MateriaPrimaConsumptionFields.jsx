@@ -55,11 +55,21 @@ export default function MateriaPrimaConsumptionFields({
 
   const getOutput = (idKardex) => outputs.find((item) => String(item.idKardex) === String(idKardex))
 
+  // Unidad aplicable a una salida: la del catálogo compatible con la salida o, si el
+  // catálogo no la tiene, la propia unidad del producto en el Kardex.
+  const getLineUnits = (output) => {
+    if (!output) return []
+    const compatible = getCompatibleMateriaPrimaUnits(output.unidad, units)
+    if (compatible.length > 0) return compatible
+    const unidad = String(output.unidad || '').trim() || 'unidad'
+    return [{ id: `salida:${unidad}`, nombre: unidad }]
+  }
+
   const isLineValid = (line, selectedIds) => {
     const idKardex = Number(line.idKardex)
     const amount = Number(line.cantidad)
     const output = getOutput(line.idKardex)
-    const compatibleUnits = getCompatibleMateriaPrimaUnits(output?.unidad, units)
+    const compatibleUnits = getLineUnits(output)
     const compatibleUnitSelected = compatibleUnits.some(
       (unit) => String(unit.id) === String(line.unidadId)
     )
@@ -95,7 +105,7 @@ export default function MateriaPrimaConsumptionFields({
       if (lineIndex !== index) return line
       if (field === 'idKardex') {
         const output = getOutput(value)
-        const compatibleUnit = getCompatibleMateriaPrimaUnits(output?.unidad, units)[0]
+        const compatibleUnit = getLineUnits(output)[0]
         return {
           ...line,
           idKardex: value,
@@ -119,7 +129,9 @@ export default function MateriaPrimaConsumptionFields({
   }
 
   const total = calculateTotal(lines)
-  const canAddLine = linesAreValid(lines) && lines.length < 100 && outputs.length > 0
+  const selectedOutputIds = new Set(lines.map((line) => String(line.idKardex)).filter(Boolean))
+  const hasUnselectedOutputs = outputs.some((item) => !selectedOutputIds.has(String(item.idKardex)))
+  const canAddLine = linesAreValid(lines) && lines.length < 100 && hasUnselectedOutputs
 
   return (
     <section className="mp-consumption" aria-label="Detalle del consumo de Materia Prima">
@@ -136,14 +148,14 @@ export default function MateriaPrimaConsumptionFields({
       {loadError ? <p className="mp-consumption__error" role="alert">{loadError}</p> : null}
       {!loading && !loadError && outputs.length === 0 ? (
         <p className="mp-consumption__notice">
-          Este cultivo no tiene salidas de inventario disponibles para consumir.
+          No hay salidas de inventario con saldo disponible para consumir.
         </p>
       ) : null}
 
       {lines.map((line, index) => {
         const output = getOutput(line.idKardex)
-        const compatibleUnits = getCompatibleMateriaPrimaUnits(output?.unidad, units)
-        const selectedUnit = units.find((unit) => String(unit.id) === String(line.unidadId))
+        const compatibleUnits = getLineUnits(output)
+        const selectedUnit = compatibleUnits.find((unit) => String(unit.id) === String(line.unidadId))
         const usedIds = new Set(
           lines.filter((_, lineIndex) => lineIndex !== index).map((item) => String(item.idKardex))
         )
@@ -164,11 +176,11 @@ export default function MateriaPrimaConsumptionFields({
                 onChange={(event) => updateLine(index, 'idKardex', event.target.value)}
               >
                 <option value="">Selecciona el producto y su salida</option>
-                {outputs.map((item) => (
+                {/* Las salidas elegidas en otro producto no se muestran aquí. */}
+                {outputs.filter((item) => !usedIds.has(String(item.idKardex))).map((item) => (
                   <option
                     key={item.idKardex}
                     value={item.idKardex}
-                    disabled={usedIds.has(String(item.idKardex))}
                   >
                     {item.producto} · Salida #{item.idKardex} · Disponible:{' '}
                     {formatMateriaPrimaQuantity(item.cantidadDisponible)} {item.unidad}
@@ -216,33 +228,26 @@ export default function MateriaPrimaConsumptionFields({
               </label>
               <label className="mp-consumption__field">
                 <span>Unidad de medida</span>
+                {/* Solo se ofrecen las unidades compatibles con la salida; la primera queda seleccionada. */}
                 <select
                   required
                   value={line.unidadId}
-                  disabled={!output || loading || units.length === 0}
+                  disabled={!output || loading}
                   onChange={(event) => updateLine(index, 'unidadId', event.target.value)}
                 >
-                  <option value="">Selecciona una unidad</option>
-                  {units.map((unit) => {
-                    const compatible = compatibleUnits.some(
-                      (compatibleUnit) => String(compatibleUnit.id) === String(unit.id)
-                    )
-                    return (
-                      <option key={unit.id} value={unit.id} disabled={!compatible}>
-                        {unit.nombre}{compatible ? '' : ' (no compatible con esta salida)'}
+                  {compatibleUnits.length === 0 ? (
+                    <option value="">Primero selecciona una salida</option>
+                  ) : (
+                    compatibleUnits.map((unit) => (
+                      <option key={unit.id} value={unit.id}>
+                        {unit.nombre}
                       </option>
-                    )
-                  })}
+                    ))
+                  )}
                 </select>
               </label>
             </div>
 
-            {output && compatibleUnits.length === 0 ? (
-              <p className="mp-consumption__error" role="alert">
-                La unidad “{output.unidad}” de esta salida no está en el catálogo de unidades
-                de medida. No se puede registrar el consumo hasta agregarla al catálogo.
-              </p>
-            ) : null}
             {output && compatibleUnits.length > 0 ? (
               <p className="mp-consumption__unit-note">
                 Para cuidar el saldo y el cálculo, solo se permite la unidad compatible con la salida.
