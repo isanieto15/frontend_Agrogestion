@@ -31,15 +31,12 @@ import {
   fetchEstados,
   createEtapaForCultivo,
   updateEtapaForCultivo,
-  deleteEtapaForCultivo,
   validateCultivoForCost,
   createCosto,
   updateCosto,
-  deleteCosto,
   fetchCosechasPorCultivo,
   createCosecha,
   updateCosecha,
-  deleteCosecha,
   changeEtapaState,
   changeCostoState,
   changeCosechaState,
@@ -49,19 +46,55 @@ import Sidebar from '../components/Sidebar'
 import '../styles/admin-panel.css'
 import '../styles/worker-panel.css'
 import { getDefaultEstadoPagoId } from '../utils/estadoPago.js'
+import {
+  authorLabel,
+  daysSince,
+  formatDateShort,
+  isActiveRecord,
+  isOwnRecord,
+  normalizeKey,
+  toLocalDate,
+  uniqueOptions,
+} from '../utils/workerPanel.js'
 
 const SECTION_TITLES = { inicio: 'Inicio', cultivos: 'Mis Cultivos' }
 const WORKER_SELECTED_FINCA_KEY = 'workerSelectedFincaId'
+// Ids de las secciones del detalle (los mismos que usa el panel admin y el encabezado).
+const DETAIL_SECTION_IDS = {
+  cosechas: 'cosechas-section',
+  costos: 'costos-cultivo-section',
+}
 
-function etapaClassName(nombre) {
-  return nombre
-    .toLowerCase()
-    .replace(/ /g, '-')
-    .replace(/á/g, 'a')
-    .replace(/é/g, 'e')
-    .replace(/í/g, 'i')
-    .replace(/ó/g, 'o')
-    .replace(/ú/g, 'u')
+// Formatos de tabla idénticos a los del panel admin.
+function formatDateValue(value) {
+  if (!value) return '--'
+  const parsedDate = new Date(value)
+  if (Number.isNaN(parsedDate.getTime())) return value
+  return parsedDate.toISOString().slice(0, 10)
+}
+
+function formatCantidadValue(value) {
+  if (value === null || value === undefined || value === '') return ''
+  const parsed = Number(String(value).replace(/,/g, '.'))
+  if (Number.isNaN(parsed)) return String(value)
+  return parsed.toLocaleString('es-CO', { minimumFractionDigits: 0, maximumFractionDigits: 6 })
+}
+
+// Clase de color de la categoría de costo (mismas clases que el admin).
+function categoriaClassSuffix(categoria) {
+  const norm = normalizeKey(categoria || '')
+  if (norm.includes('mano')) return 'mano-obra'
+  if (norm.includes('materia')) return 'materia-prima'
+  if (norm.includes('servicio')) return 'servicios'
+  return 'costos-indirectos'
+}
+
+function estadoClassName(estado) {
+  return String(estado || 'desconocido').toLowerCase().replace(/\s+/g, '-')
+}
+
+function estadoText(estado) {
+  return estado ? String(estado).replace(/-/g, ' ').replace(/\s+/g, ' ').trim() : '--'
 }
 
 function parseDateString(value) {
@@ -92,9 +125,19 @@ function parseDateString(value) {
   return Number.isNaN(date.getTime()) ? null : date
 }
 
-function formatDateDisplay(value) {
-  const date = parseDateString(value)
-  return date ? date.toISOString().slice(0, 10) : '--'
+// Etapas en orden cronológico (las más antiguas primero).
+function sortEtapasForDisplay(etapas = []) {
+  return [...etapas].sort((a, b) => {
+    const dateA = parseDateString(a.fechaInicio || a.fecha_inicio || '')
+    const dateB = parseDateString(b.fechaInicio || b.fecha_inicio || '')
+    if (dateA && dateB) {
+      return dateA - dateB
+    }
+    if (a.id != null && b.id != null) {
+      return a.id - b.id
+    }
+    return 0
+  })
 }
 
 function capitalizeWords(value) {
@@ -363,8 +406,10 @@ export default function WorkerPanel() {
     if (!cultivoId || !Array.isArray(cultivosFinca) || cultivosFinca.length === 0) return
     const savedCultivo = cultivosFinca.find((cultivo) => Number(cultivo.id) === cultivoId)
     if (savedCultivo) {
+      // Restaura el cultivo abierto al recargar la página, cuando ya llegó la lista.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSelectedCultivo(savedCultivo)
-      setPageTitle(`Detalle del Cultivo: ${savedCultivo.nombre}`)
+      setPageTitle(`Detalle del Cultivo: ${capitalizeWords(savedCultivo.nombre)}`)
     }
   }, [activeSection, cultivosFinca, selectedCultivo])
 
@@ -509,20 +554,6 @@ export default function WorkerPanel() {
       timerProgressBar: true,
     })
   }, [])
-
-  const sortEtapasForDisplay = (etapas = []) => {
-    return [...etapas].sort((a, b) => {
-      const dateA = parseDateString(a.fechaInicio || a.fecha_inicio || '')
-      const dateB = parseDateString(b.fechaInicio || b.fecha_inicio || '')
-      if (dateA && dateB) {
-        return dateA - dateB
-      }
-      if (a.id != null && b.id != null) {
-        return a.id - b.id
-      }
-      return 0
-    })
-  }
 
   const handleCloseModal = () => {
     setShowDynamicModal(false)
@@ -670,6 +701,7 @@ export default function WorkerPanel() {
       setModalInitialData({
         idetapa: idetapaValue,
         idestado: String(etapa.idestado || etapa.estadoId || ''),
+        descripcion: etapa.descripcion || '',
       })
       setDynamicModalType(MODAL_TYPES.ETAPA)
       setShowDynamicModal(true)
@@ -1294,7 +1326,11 @@ export default function WorkerPanel() {
 
     const confirmed = await Swal.fire({
       title: 'Costo 🚫',
-      text: `Este costo dejará de participar en los análisis y reportes económicos del sistema.\n\nSi el registro contiene información incorrecta, puede editarlo en lugar de anularlo.\n\n¿Desea continuar?`,
+      text: `Este costo dejará de participar en los análisis y reportes económicos del sistema.${
+        /materia\s*prima/i.test(String(costo?.categoria || ''))
+          ? '\n\nLas cantidades usadas volverán a quedar disponibles en las salidas de inventario. Si luego lo reanuda, se volverán a descontar.'
+          : ''
+      }\n\nSi el registro contiene información incorrecta, puede editarlo en lugar de anularlo.\n\n¿Desea continuar?`,
       icon: 'warning',
       showCancelButton: true,
       confirmButtonText: 'Sí, anular',
@@ -1324,6 +1360,54 @@ export default function WorkerPanel() {
         } catch (error) {
           console.error('Error anulando costo:', error)
           const message = error?.response?.data?.message || error?.message || 'Error anulando costo'
+          showNotification(message, 'error')
+        } finally {
+          setReasonModal((r) => ({ ...r, isOpen: false }))
+        }
+      },
+      cancelCallback: () => setReasonModal((r) => ({ ...r, isOpen: false })),
+    })
+  }
+
+  // Reanuda un registro anulado (el backend solo lo permite sobre registros propios).
+  const handleResumeRecord = async ({ id, tipo, updateState }) => {
+    if (id == null) {
+      showNotification(`No se puede reanudar ${tipo.toLowerCase()}: ID inválido`, 'error')
+      return
+    }
+
+    const confirmed = await Swal.fire({
+      title: `Reanudar ${tipo}`,
+      text: 'El registro volverá a estar activo. ¿Desea continuar?',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, reanudar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#27ae60',
+      cancelButtonColor: '#ffffff',
+      customClass: {
+        cancelButton: 'custom-cancel-btn',
+        confirmButton: 'custom-confirm-btn',
+      },
+    })
+    if (!confirmed.isConfirmed) return
+
+    setReasonModal({
+      isOpen: true,
+      title: `Reanudar ${tipo}`,
+      question: `Indica el motivo por el cual se reanuda ${tipo.toLowerCase()}`,
+      callback: async (motivo) => {
+        try {
+          const res = await updateState(id, 'ACTIVO', motivo)
+          if (res && res.success === false) {
+            showNotification(res.message || `No se pudo reanudar ${tipo.toLowerCase()}`, 'error')
+          } else {
+            showNotification(`${tipo} ${tipo === 'Costo' ? 'reanudado' : 'reanudada'} correctamente`, 'success')
+            await refreshCultivoDetalleData()
+          }
+        } catch (error) {
+          console.error(`Error al reanudar ${tipo.toLowerCase()}:`, error)
+          const message = error?.response?.data?.message || error?.message || `Error al reanudar ${tipo.toLowerCase()}`
           showNotification(message, 'error')
         } finally {
           setReasonModal((r) => ({ ...r, isOpen: false }))
@@ -1363,186 +1447,147 @@ export default function WorkerPanel() {
 
   const isEditingModal = Boolean(editingEtapa || editingCosecha || editingCosto)
 
-  const stats = useMemo(() => {
-    if (!worker || !validFincaId) {
-      return { total: 0, enProceso: 0, finalizados: 0, fincas: 0 }
-    }
-    const list = cultivosFinca || []
-    return {
-      total: list.length,
-      enProceso: list.filter((c) => normalizeStateValue(c.estado) === 'en-proceso').length,
-      finalizados: list.filter((c) => normalizeStateValue(c.estado) === 'finalizado').length,
-      fincas: fincasAsignadas.length,
-    }
-  }, [worker, validFincaId, cultivosFinca, fincasAsignadas])
+  /* ===================== Datos derivados ===================== */
 
-  const resumenRows = useMemo(() => {
-    if (!worker || !validFincaId) return []
-    return (cultivosFinca || []).filter((c) => normalizeStateValue(c.estado) === 'en-proceso')
-  }, [worker, validFincaId, cultivosFinca])
+  const myUserId = Number(session?.id || worker?.id || 0)
+  // Sección del detalle a la que se desplaza la vista al abrir un cultivo desde los accesos rápidos.
+  const [pendingScroll, setPendingScroll] = useState(null)
+
+  const fincaActual = useMemo(
+    () => fincasAsignadas.find((f) => Number(f.id) === Number(validFincaId)) || null,
+    [fincasAsignadas, validFincaId],
+  )
+
+  const cultivosEnProceso = useMemo(
+    () => (cultivosFinca || []).filter((c) => normalizeStateValue(c.estado) === 'en-proceso'),
+    [cultivosFinca],
+  )
+
+  const stats = useMemo(() => ({
+    total: (cultivosFinca || []).length,
+    enProceso: cultivosEnProceso.length,
+    listos: cultivosEnProceso.filter((c) => c.etapaActual).length,
+    sinEtapa: cultivosEnProceso.filter((c) => !c.etapaActual).length,
+  }), [cultivosFinca, cultivosEnProceso])
+
+  const cultivoEstadoFiltro = useMemo(() => uniqueOptions(cultivosFinca || [], 'estado'), [cultivosFinca])
 
   const filteredCultivos = useMemo(() => {
-    if (!Array.isArray(cultivosFinca)) return []
-    const normalizedFilterEstadoCultivo = normalizeStateValue(filterEstadoCultivo)
-    return cultivosFinca.filter((cultivo) => {
-      const searchTerm = searchCultivoTerm.trim().toLowerCase()
-      const matchesSearch = !searchTerm || (cultivo.nombre || '').toLowerCase().includes(searchTerm)
-      const matchesEstado = filterEstadoCultivo === 'todos' || normalizeStateValue(cultivo.estado) === normalizedFilterEstadoCultivo
+    const term = searchCultivoTerm.trim().toLowerCase()
+    return (cultivosFinca || []).filter((cultivo) => {
+      const matchesSearch = !term
+        || (cultivo.nombre || '').toLowerCase().includes(term)
+        || (cultivo.tipo || '').toLowerCase().includes(term)
+      const matchesEstado = filterEstadoCultivo === 'todos' || cultivo.estado === filterEstadoCultivo
       return matchesSearch && matchesEstado
     })
   }, [cultivosFinca, searchCultivoTerm, filterEstadoCultivo])
 
-  const etapasRows = useMemo(() => {
-    const etapas = etapasCultivo || []
-    const normalizedFilterEtapaEstado = normalizeStateValue(filterEtapaEstado)
-    const filtered = etapas.filter((etapa) => {
-      const nombre = (etapa.nombre || '').toLowerCase()
+  const etapaActualDetalle = useMemo(
+    () => (etapasCultivo || []).find((e) => isActiveRecord(e) && normalizeStateValue(e.estado) === 'en-proceso') || null,
+    [etapasCultivo],
+  )
+
+  const filteredEtapas = useMemo(() => {
+    const term = searchEtapaTerm.trim().toLowerCase()
+    return (etapasCultivo || []).filter((etapa) => {
       const estado = normalizeStateValue(etapa.estado || etapa.nombre_estado)
-      const searchTerm = searchEtapaTerm.trim().toLowerCase()
-      const matchesSearch = !searchTerm || nombre.includes(searchTerm)
-      const matchesEstado = filterEtapaEstado === 'todos' || estado === normalizedFilterEtapaEstado
-      const registroEstado = getRegistroEstado(etapa)
-      const matchesRegistroEstado = etapasEstado === 'TODOS'
-        ? true
-        : registroEstado === etapasEstado
-      return matchesSearch && matchesEstado && matchesRegistroEstado
-    })
-
-    if (filtered.length === 0) {
-      return [
-        <tr key="no-etapas" className="data-item">
-          <td colSpan={6} style={{ textAlign: 'center', color: '#666' }}>
-            No se encontraron etapas registradas.
-          </td>
-        </tr>,
-      ]
-    }
-
-    return filtered.map((etapa, i) => {
-      const normaEstado = normalizeStateValue(etapa.estado || etapa.nombre_estado || 'desconocido')
-      return (
-        <tr key={i} className="data-item">
-          <td data-field="nombre">
-            <span className={`detalle-cultivo-badge-etapa`}>{etapa.nombre || '--'}</span>
-          </td>
-          <td data-field="descripcion">{etapa.descripcion || '--'}</td>
-          <td data-field="fecha-inicio">{formatDateDisplay(etapa.fechaInicio || etapa.fecha_inicio)}</td>
-          <td data-field="fecha-final">{formatDateDisplay(etapa.fechaFinal || etapa.fecha_final)}</td>
-          <td data-field="estado">
-            <span className={`detalle-cultivo-badge-estado detalle-cultivo-badge-estado-${normaEstado}`}>
-              {etapa.estado ? etapa.estado.replace(/-/g, ' ') : '--'}
-            </span>
-          </td>
-          <td data-field="acciones">
-            <div className="action-buttons">
-              <button type="button" className="btn-icon btn-edit" title="Editar" onClick={() => handleOpenEditEtapa(etapa)}>
-                ✏️
-              </button>
-              <button type="button" className="btn-icon btn-delete" title="Anular" onClick={() => handleDeleteEtapa(etapa)}>
-                {'\uD83D\uDEAB'}
-              </button>
-            </div>
-          </td>
-        </tr>
-      )
+      if (term && !(etapa.nombre || '').toLowerCase().includes(term)) return false
+      if (filterEtapaEstado !== 'todos' && estado !== filterEtapaEstado) return false
+      if (etapasEstado !== 'TODOS' && getRegistroEstado(etapa) !== etapasEstado) return false
+      return true
     })
   }, [etapasCultivo, searchEtapaTerm, filterEtapaEstado, etapasEstado])
 
   const filteredCosechas = useMemo(() => {
-    let cosechas = detalleCosechas || []
-    if (detalleCosechasEstado && detalleCosechasEstado !== 'TODOS') {
-      cosechas = cosechas.filter((cosecha) => {
-        const reg = getRegistroEstado(cosecha)
-        return String(reg || '').toUpperCase() === String(detalleCosechasEstado).toUpperCase()
-      })
-    }
-    const desde = cosechaFilterFechaDesde ? new Date(cosechaFilterFechaDesde) : null
-    const hasta = cosechaFilterFechaHasta ? new Date(cosechaFilterFechaHasta) : null
-    return cosechas.filter((cosecha) => {
-      const fechaValor = cosecha.fecha || cosecha.fechaCosecha || cosecha.fecha_cosecha
-      const fecha = parseDateString(fechaValor)
-      if (!fecha) return true
-      if (desde && fecha < desde) return false
-      if (hasta && fecha > hasta) return false
+    const desde = cosechaFilterFechaDesde ? toLocalDate(cosechaFilterFechaDesde) : null
+    const hasta = cosechaFilterFechaHasta ? toLocalDate(cosechaFilterFechaHasta) : null
+    return (detalleCosechas || []).filter((cosecha) => {
+      if (detalleCosechasEstado !== 'TODOS' && getRegistroEstado(cosecha) !== detalleCosechasEstado) return false
+      const fecha = toLocalDate(cosecha.fecha || cosecha.fechaCosecha || cosecha.fecha_cosecha)
+      if (fecha && desde && fecha < desde) return false
+      if (fecha && hasta && fecha > hasta) return false
       return true
     })
   }, [detalleCosechas, detalleCosechasEstado, cosechaFilterFechaDesde, cosechaFilterFechaHasta])
 
   const costosSource = useMemo(() => detalleCostos || [], [detalleCostos])
+  // Las opciones de los filtros salen de los costos reales del cultivo (no de una lista fija).
+  const costoCategoriaFiltro = useMemo(() => uniqueOptions(costosSource, 'categoria'), [costosSource])
+  const costoEtapaFiltro = useMemo(() => uniqueOptions(costosSource, 'etapa'), [costosSource])
+  const costoEstadoPagoFiltro = useMemo(() => uniqueOptions(costosSource, 'estado_pago'), [costosSource])
 
   const filteredCostos = useMemo(() => {
-    let list = costosSource
-    if (detalleCostosEstado && detalleCostosEstado !== 'TODOS') {
-      list = list.filter((costo) => {
-        const reg = getRegistroEstado(costo)
-        return String(reg || '').toUpperCase() === String(detalleCostosEstado).toUpperCase()
-      })
-    }
-    if (filterCat !== 'todos') {
-      list = list.filter((costo) => (costo.categoria || '').toLowerCase().replace(/ /g, '-') === filterCat)
-    }
-    if (filterEtapa !== 'todos') {
-      list = list.filter((costo) => normEtapaKey(costo.etapa) === filterEtapa)
-    }
-    if (filterEstadoPago !== 'todos') {
-      list = list.filter((costo) => {
-        const estadoPago = (costo.estado_pago || costo.estado || '').toString().toLowerCase().replace(/ /g, '-')
-        return estadoPago === filterEstadoPago
-      })
-    }
-    if (filterDesde || filterHasta) {
-      list = list.filter((costo) => {
-        const fechaCosto = parseDateString(costo.fecha)
-        if (!fechaCosto) return false
-        if (filterDesde) {
-          const desde = new Date(filterDesde)
-          if (fechaCosto < desde) return false
-        }
-        if (filterHasta) {
-          const hasta = new Date(filterHasta)
-          if (fechaCosto > hasta) return false
-        }
-        return true
-      })
-    }
-    return list
+    const desde = filterDesde ? toLocalDate(filterDesde) : null
+    const hasta = filterHasta ? toLocalDate(filterHasta) : null
+    return costosSource.filter((costo) => {
+      if (detalleCostosEstado !== 'TODOS' && getRegistroEstado(costo) !== detalleCostosEstado) return false
+      if (filterCat !== 'todos' && costo.categoria !== filterCat) return false
+      if (filterEtapa !== 'todos' && costo.etapa !== filterEtapa) return false
+      if (filterEstadoPago !== 'todos' && costo.estado_pago !== filterEstadoPago) return false
+      if (desde || hasta) {
+        const fecha = toLocalDate(costo.fecha)
+        if (!fecha) return false
+        if (desde && fecha < desde) return false
+        if (hasta && fecha > hasta) return false
+      }
+      return true
+    })
   }, [costosSource, detalleCostosEstado, filterCat, filterEtapa, filterEstadoPago, filterDesde, filterHasta])
 
-  const costosTotales = useMemo(() => {
-    let total = 0
-    filteredCostos.forEach((c) => {
-      total += parseMoneyValue(c.valor)
+  const costosTotales = useMemo(() => ({
+    // Los costos anulados nunca suman en el total.
+    total: filteredCostos.filter(isActiveRecord).reduce((acc, c) => acc + parseMoneyValue(c.valor), 0),
+    count: filteredCostos.length,
+  }), [filteredCostos])
+
+  // Desplaza la vista a la sección pedida cuando el detalle terminó de cargar.
+  useEffect(() => {
+    if (!pendingScroll || activeSection !== 'detalle-cultivo') return undefined
+    if (isLoadingEtapas || isLoadingCosechas || isLoadingCostos) return undefined
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(pendingScroll)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      setPendingScroll(null)
     })
-    return { total, count: filteredCostos.length }
-  }, [filteredCostos])
+    return () => cancelAnimationFrame(frame)
+  }, [pendingScroll, activeSection, isLoadingEtapas, isLoadingCosechas, isLoadingCostos])
 
-  const switchSection = useCallback(
-    (sectionId) => {
-      if (sectionId !== 'detalle-cultivo') {
-        setSelectedCultivo(null)
-        localStorage.removeItem(WORKER_SELECTED_CULTIVO_KEY)
-        setFilterCat('todos')
-        setFilterEtapa('todos')
-        setFilterDesde('')
-        setFilterHasta('')
-      }
-      setActiveSection(sectionId)
-      if (SECTION_TITLES[sectionId]) {
-        setPageTitle(SECTION_TITLES[sectionId] === 'Inicio' ? 'Inicio - Mi panel' : SECTION_TITLES[sectionId])
-      }
-    },
-    [],
-  )
+  /* ===================== Navegación ===================== */
 
-  const openCultivoDetail = (cultivo) => {
-    setSelectedCultivo(cultivo)
-    localStorage.setItem(WORKER_SELECTED_CULTIVO_KEY, String(cultivo.id))
+  const resetDetailFilters = () => {
     setFilterCat('todos')
     setFilterEtapa('todos')
+    setFilterEstadoPago('todos')
     setFilterDesde('')
     setFilterHasta('')
+    setSearchEtapaTerm('')
+    setFilterEtapaEstado('todos')
+    setCosechaFilterFechaDesde('')
+    setCosechaFilterFechaHasta('')
+    setEtapasEstado('ACTIVO')
+    setDetalleCosechasEstado('ACTIVO')
+    setDetalleCostosEstado('ACTIVO')
+  }
+
+  const switchSection = useCallback((sectionId) => {
+    if (sectionId !== 'detalle-cultivo') {
+      setSelectedCultivo(null)
+      localStorage.removeItem(WORKER_SELECTED_CULTIVO_KEY)
+    }
+    setActiveSection(sectionId)
+    if (SECTION_TITLES[sectionId]) {
+      setPageTitle(SECTION_TITLES[sectionId] === 'Inicio' ? 'Inicio - Mi panel' : SECTION_TITLES[sectionId])
+    }
+  }, [])
+
+  // Abre el detalle de un cultivo; `tab` permite ir directo a costos o cosechas.
+  const openCultivoDetail = (cultivo, tab = 'etapas') => {
+    setSelectedCultivo(cultivo)
+    localStorage.setItem(WORKER_SELECTED_CULTIVO_KEY, String(cultivo.id))
+    resetDetailFilters()
+    setPendingScroll(DETAIL_SECTION_IDS[tab] || null)
     setActiveSection('detalle-cultivo')
-    setPageTitle(`Detalle del Cultivo: ${cultivo.nombre}`)
+    setPageTitle(`Detalle del Cultivo: ${capitalizeWords(cultivo.nombre)}`)
     setElementosOpen(false)
   }
 
@@ -1576,10 +1621,6 @@ export default function WorkerPanel() {
     navigate('/', { replace: true })
   }
 
-  const scrollToSection = (id) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
-
   const openInventario = (costo) => {
     setElementosRows(formatMateriaPrimaDetalles(costo.materiaPrimaDetalles))
     setElementosTotal(totalMateriaPrimaDetalles(costo.materiaPrimaDetalles))
@@ -1593,7 +1634,7 @@ export default function WorkerPanel() {
     },
     {
       title: 'Gestión',
-      links: [{ section: 'cultivos', label: 'Cultivos', icon: '🌱' }],
+      links: [{ section: 'cultivos', label: 'Mis cultivos', icon: '🌱' }],
     },
   ]
 
@@ -1602,9 +1643,142 @@ export default function WorkerPanel() {
   }, [activeSection])
 
   const workerFullName = [worker?.nombre, worker?.apellidos].filter(Boolean).join(' ') || worker?.email || 'Cuenta'
+  const workerFirstName = worker?.nombre || workerFullName
 
   if (!worker) {
     return null
+  }
+
+  /* ===================== Piezas de interfaz ===================== */
+
+  const estadoBadge = (estado) => {
+    const key = normalizeStateValue(estado) || 'sin-estado'
+    return <span className={`wp-badge wp-badge--${key}`}>{estado ? capitalizeWords(String(estado).replace(/-/g, ' ')) : 'Sin estado'}</span>
+  }
+
+  // Mismos botones que el admin, pero solo sobre los registros que creó el propio trabajador.
+  const recordActions = (record, { onEdit, onAnular, onReanudar }) => {
+    if (!isOwnRecord(record, myUserId)) {
+      return (
+        <div className="action-buttons">
+          <span
+            className="worker-readonly-lock"
+            title={`Registrado por ${authorLabel(record, myUserId)}. Solo puedes modificar los registros que tú creaste.`}
+          >
+            🔒
+          </span>
+        </div>
+      )
+    }
+    if (!isActiveRecord(record)) {
+      return (
+        <div className="action-buttons">
+          <button
+            type="button"
+            className="btn-reactivate"
+            onClick={(e) => {
+              e.stopPropagation()
+              onReanudar()
+            }}
+          >
+            Reanudar
+          </button>
+        </div>
+      )
+    }
+    return (
+      <div className="action-buttons">
+        <button
+          type="button"
+          className="btn-icon btn-edit"
+          title="Editar"
+          onClick={(e) => {
+            e.stopPropagation()
+            onEdit()
+          }}
+        >
+          {'✏️'}
+        </button>
+        <button
+          type="button"
+          className="btn-icon btn-delete"
+          title="Anular"
+          onClick={(e) => {
+            e.stopPropagation()
+            onAnular()
+          }}
+        >
+          {'🚫'}
+        </button>
+      </div>
+    )
+  }
+
+  const emptyRow = (colSpan, text) => (
+    <tr className="data-item">
+      <td colSpan={colSpan} style={{ textAlign: 'center', padding: '20px' }}>{text}</td>
+    </tr>
+  )
+
+  const renderCultivoCard = (cultivo, { compact = false } = {}) => {
+    const enProceso = normalizeStateValue(cultivo.estado) === 'en-proceso'
+    const dias = daysSince(cultivo.fechaInicio)
+    const puedeCosechar = normalizeKey(cultivo.etapaActual) === 'cosecha'
+    return (
+      <article key={cultivo.id} className={`wp-crop${enProceso ? '' : ' wp-crop--closed'}`}>
+        <button type="button" className="wp-crop__main" onClick={() => openCultivoDetail(cultivo)}>
+          <div className="wp-crop__top">
+            <h4>{capitalizeWords(cultivo.nombre || '--')}</h4>
+            {estadoBadge(cultivo.estado)}
+          </div>
+          <p className="wp-crop__meta">
+            {[cultivo.tipo, cultivo.fechaInicio ? `Desde ${formatDateShort(cultivo.fechaInicio)}` : null, dias != null ? `${dias} días` : null]
+              .filter(Boolean).join(' · ')}
+          </p>
+          {enProceso ? (
+            cultivo.etapaActual ? (
+              <p className="wp-crop__stage">🌿 Etapa actual: <strong>{cultivo.etapaActual}</strong></p>
+            ) : (
+              <p className="wp-crop__stage wp-crop__stage--warn">⚠️ Sin etapa en proceso: agrega una etapa para poder registrar costos.</p>
+            )
+          ) : (
+            <p className="wp-crop__stage wp-muted">🔒 Cerrado: solo consulta</p>
+          )}
+        </button>
+        {enProceso && !compact ? (
+          <div className="wp-crop__actions">
+            <button type="button" className="wp-chip-btn" onClick={() => openCultivoDetail(cultivo, 'costos')} disabled={!cultivo.etapaActual}>
+              💸 Costo
+            </button>
+            <button
+              type="button"
+              className="wp-chip-btn"
+              onClick={() => openCultivoDetail(cultivo, 'cosechas')}
+              disabled={!puedeCosechar}
+              title={puedeCosechar ? 'Registrar una cosecha' : 'Solo disponible cuando la etapa actual es Cosecha'}
+            >
+              🧺 Cosecha
+            </button>
+            <button type="button" className="wp-chip-btn" onClick={() => openCultivoDetail(cultivo, 'etapas')}>
+              🌿 Etapas
+            </button>
+          </div>
+        ) : null}
+      </article>
+    )
+  }
+
+  const registroFilter = (value, onChange) => (
+    <StateFilterMenu
+      states={['ACTIVO', 'ANULADO']}
+      activeState={value}
+      onStateChange={onChange}
+      labels={{ ACTIVO: 'ACTIVOS', ANULADO: 'ANULADOS' }}
+    />
+  )
+
+  const scrollToSection = (id) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
   return (
@@ -1615,7 +1789,7 @@ export default function WorkerPanel() {
         fincaValue={validFincaId ? String(validFincaId) : ''}
         onFincaChange={(id) => setFincaId(id)}
         navItems={navItems}
-        activeNavSection={activeSection === 'detalle-cultivo' ? null : activeSection}
+        activeNavSection={activeSection === 'detalle-cultivo' ? 'cultivos' : activeSection}
         onNavClick={(sectionId) => switchSection(sectionId)}
         accountName={workerFullName}
         accountEmail={worker.email}
@@ -1625,95 +1799,76 @@ export default function WorkerPanel() {
       <main className="main-content">
         <Header
           title={pageTitle}
-          showNavCultivo={activeSection === 'detalle-cultivo'}
+          showNavCultivo={activeSection === 'detalle-cultivo' && Boolean(selectedCultivo)}
           onScrollToSection={scrollToSection}
         />
 
         <div className="content-container">
-          <section id="inicio-section" className={`content-section ${activeSection === 'inicio' ? 'active' : ''}`}>
-            <div className="welcome-container">
-              <h2 id="welcomeMessage">¡Bienvenido, {workerFullName}!</h2>
-              <p className="welcome-subtitle">Estadísticas de tus cultivos</p>
+          {/* ===================== INICIO ===================== */}
+          <section id="inicio-section" className={`content-section wp ${activeSection === 'inicio' ? 'active' : ''}`}>
+            <div className="wp-hero">
+              <div>
+                <p className="wp-eyebrow">{new Date().toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+                <h2>¡Hola, {workerFirstName}! 👋</h2>
+                <p>{fincaActual ? `Estás trabajando en la finca ${fincaActual.nombre}.` : 'Aún no tienes fincas asignadas.'}</p>
+              </div>
+              {fincasAsignadas.length > 1 ? (
+                <p className="wp-hero__hint">Puedes cambiar de finca en el menú lateral.</p>
+              ) : null}
             </div>
 
-            <div className="stats-grid">
-              <div className="stat-card">
-                <div className="stat-icon">🌱</div>
-                <div className="stat-info">
-                  <h4>Cultivos Asignados</h4>
-                  <p className="stat-value" id="estatCultivosAsignados">
-                    {stats.total}
-                  </p>
-                </div>
+            <div className="wp-stats">
+              <div className="wp-stat">
+                <span className="wp-stat__icon" aria-hidden="true">🌱</span>
+                <div><strong>{stats.total}</strong><span>Cultivos asignados</span></div>
               </div>
-              <div className="stat-card">
-                <div className="stat-icon">✅</div>
-                <div className="stat-info">
-                  <h4>En Proceso</h4>
-                  <p className="stat-value" id="estatCultivosEnProceso">
-                    {stats.enProceso}
-                  </p>
-                </div>
+              <div className="wp-stat">
+                <span className="wp-stat__icon" aria-hidden="true">🔄</span>
+                <div><strong>{stats.enProceso}</strong><span>En proceso</span></div>
               </div>
-              <div className="stat-card">
-                <div className="stat-icon">✨</div>
-                <div className="stat-info">
-                  <h4>Finalizados</h4>
-                  <p className="stat-value" id="estatCultivosFinalizados">
-                    {stats.finalizados}
-                  </p>
-                </div>
+              <div className="wp-stat">
+                <span className="wp-stat__icon" aria-hidden="true">✅</span>
+                <div><strong>{stats.listos}</strong><span>Listos para registrar</span></div>
               </div>
-              <div className="stat-card">
-                <div className="stat-icon">📊</div>
-                <div className="stat-info">
-                  <h4>Fincas Asignadas</h4>
-                  <p className="stat-value" id="estatFincasAsignadas">
-                    {stats.fincas}
-                  </p>
-                </div>
+              <div className={`wp-stat${stats.sinEtapa ? ' wp-stat--warn' : ''}`}>
+                <span className="wp-stat__icon" aria-hidden="true">⚠️</span>
+                <div><strong>{stats.sinEtapa}</strong><span>Sin etapa en proceso</span></div>
               </div>
             </div>
 
-            <div className="info-section" style={{ marginTop: 40 }}>
-              <div className="section-info-header">
-                <h3>Tus Cultivos Actuales</h3>
-              </div>
-              <div className="table-container resumen">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Cultivo</th>
-                      <th>Tipo</th>
-                      <th>Fecha Inicio</th>
-                      <th>Estado</th>
-                    </tr>
-                  </thead>
-                  <tbody id="cultivos-resumen-tbody">
-                    {resumenRows.length === 0 ? (
-                      <tr>
-                        <td colSpan={4} style={{ textAlign: 'center', padding: 20 }}>
-                          Sin cultivos asignados
-                        </td>
-                      </tr>
-                    ) : (
-                      resumenRows.map((c) => (
-                        <tr key={c.id}>
-                          <td data-field="nombre">{c.nombre}</td>
-                          <td data-field="tipo">{c.tipo}</td>
-                          <td data-field="fecha-inicio">{formatDateDisplay(c.fechaInicio)}</td>
-                                <td data-field="estado">
-                                  <span className={`worker-cultivo-badge-estado worker-cultivo-badge-estado-${normalizeStateValue(c.estado)}`}>{c.estado ? c.estado.replace(/-/g, ' ') : '--'}</span>
-                                </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
+            <div className="wp-card">
+              <header className="wp-card__head">
+                <div>
+                  <h3>Tus cultivos en proceso</h3>
+                  <p>Toca un cultivo para ver su detalle, o usa los accesos rápidos para registrar.</p>
+                </div>
+                <button type="button" className="wp-link" onClick={() => switchSection('cultivos')}>Ver todos →</button>
+              </header>
+              {isLoadingCultivosFinca || isLoadingFincas ? (
+                <div className="wp-empty">Cargando tus cultivos…</div>
+              ) : cultivosEnProceso.length === 0 ? (
+                <div className="wp-empty">
+                  {stats.total === 0
+                    ? 'Todavía no tienes cultivos asignados en esta finca. Pide al administrador que te asigne uno.'
+                    : 'No tienes cultivos en proceso en esta finca.'}
+                </div>
+              ) : (
+                <div className="wp-crop-grid">{cultivosEnProceso.map((c) => renderCultivoCard(c))}</div>
+              )}
+            </div>
+
+            <div className="wp-card wp-help">
+              <h3>¿Cómo registro mi trabajo?</h3>
+              <ol>
+                <li><strong>Etapa:</strong> el cultivo debe tener una etapa <em>En proceso</em> (por ejemplo Siembra o Cosecha).</li>
+                <li><strong>Costos:</strong> registra jornales, insumos o servicios en la pestaña <em>Costos</em> del cultivo.</li>
+                <li><strong>Cosechas:</strong> solo se habilitan cuando la etapa actual es <em>Cosecha</em>.</li>
+                <li><strong>Correcciones:</strong> puedes editar o anular solo lo que tú registraste. Si un registro de otra persona tiene un error, avísale al administrador.</li>
+              </ol>
             </div>
           </section>
 
+          {/* ===================== MIS CULTIVOS (mismo diseño que el admin) ===================== */}
           <section id="cultivos-section" className={`content-section ${activeSection === 'cultivos' ? 'active' : ''}`}>
             <div className="section-header">
               <div className="search-wrapper" style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
@@ -1724,11 +1879,7 @@ export default function WorkerPanel() {
                   value={searchCultivoTerm}
                   onChange={(e) => setSearchCultivoTerm(e.target.value)}
                 />
-                <button
-                  type="button"
-                  className="btn-search"
-                  onClick={() => setSearchCultivoTerm('')}
-                >
+                <button type="button" className="btn-search" onClick={() => setSearchCultivoTerm('')}>
                   Limpiar
                 </button>
               </div>
@@ -1740,11 +1891,11 @@ export default function WorkerPanel() {
                   onChange={(e) => setFilterEstadoCultivo(e.target.value)}
                 >
                   <option value="todos">Todos</option>
-                  <option value="en-proceso">En Proceso</option>
-                  <option value="en-pausa">En Pausa</option>
-                  <option value="suspendido">Suspendido</option>
-                  <option value="finalizado">Finalizado</option>
-                  <option value="perdido">Perdido</option>
+                  {cultivoEstadoFiltro.map((estado) => (
+                    <option key={estado} value={estado}>
+                      {estadoText(estado)}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -1752,7 +1903,7 @@ export default function WorkerPanel() {
               <table className="data-table">
                 <thead>
                   <tr className="table-title-row">
-                    <th colSpan={7}>Cultivos Registrados</th>
+                    <th colSpan={6}>Cultivos Asignados</th>
                   </tr>
                   <tr>
                     <th>Nombre</th>
@@ -1761,59 +1912,36 @@ export default function WorkerPanel() {
                     <th>Fecha Final</th>
                     <th>Etapa Actual</th>
                     <th>Estado</th>
-                    <th>Acciones</th>
                   </tr>
                 </thead>
-                <tbody id="cultivos-tbody">
+                <tbody>
                   {isLoadingCultivosFinca ? (
-                    <tr className="data-item">
-                      <td colSpan={7} style={{ textAlign: 'center', padding: 20 }}>
-                        Cargando cultivos...
-                      </td>
-                    </tr>
+                    emptyRow(6, 'Cargando cultivos...')
                   ) : filteredCultivos.length === 0 ? (
-                    <tr className="data-item">
-                      <td colSpan={7} style={{ textAlign: 'center', padding: 20 }}>
-                        No se encontraron cultivos registrados.
-                      </td>
-                    </tr>
+                    emptyRow(6, 'No se encontraron registros asociados.')
                   ) : (
-                    filteredCultivos.map((cultivo) => {
-                      const estadoClass = (cultivo.estado || 'desconocido').toLowerCase().replace(/\s+/g, '-')
+                    filteredCultivos.map((c) => {
+                      const estadoLower = (c.estado || '').toLowerCase()
                       return (
                         <tr
-                          key={cultivo.id}
-                          className="data-item cultivo-clickeable"
+                          key={c.id}
+                          className="data-item"
                           style={{ cursor: 'pointer' }}
-                          onClick={(e) => {
-                            if (e.target.closest('.action-buttons')) return
-                            openCultivoDetail(cultivo)
-                          }}
+                          title="Haz clic para ver el detalle del cultivo"
+                          onClick={() => openCultivoDetail(c)}
                         >
-                          <td data-field="nombre">{capitalizeWords(cultivo.nombre || '--')}</td>
-                          <td data-field="tipo">{cultivo.tipo || '--'}</td>
-                          <td data-field="fecha-siembra">{formatDateDisplay(cultivo.fechaInicio)}</td>
-                          <td data-field="fecha-final">{formatDateDisplay(cultivo.fechaCosecha)}</td>
-                          <td data-field="etapa-actual">{cultivo.etapaActual || cultivo.etapa_actual || '--'}</td>
+                          <td data-field="nombre">{capitalizeWords(c.nombre || '--')}</td>
+                          <td data-field="tipo">{c.tipo || '--'}</td>
+                          <td data-field="fecha-siembra">{formatDateValue(c.fechaInicio)}</td>
+                          <td data-field="fecha-cosecha">{formatDateValue(c.fechaCosecha)}</td>
+                          <td data-field="etapa-actual">{c.etapaActual || '--'}</td>
                           <td data-field="estado">
-                            <span className={`status-badge status-${estadoClass}`}>
-                              {cultivo.estado ? cultivo.estado.replace(/-/g, ' ') : '--'}
+                            <span
+                              className={`status-badge status-${estadoLower.replace(/\s+/g, '-') || 'desconocido'}`}
+                              style={estadoLower === 'perdido' ? { backgroundColor: '#c0392b', color: '#fff' } : undefined}
+                            >
+                              {c.estado || '--'}
                             </span>
-                          </td>
-                          <td data-field="acciones">
-                            <div className="action-buttons">
-                              <button
-                                type="button"
-                                className="btn-icon btn-view"
-                                title="Ver detalles"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  openCultivoDetail(cultivo)
-                                }}
-                              >
-                                👁️
-                              </button>
-                            </div>
                           </td>
                         </tr>
                       )
@@ -1824,9 +1952,10 @@ export default function WorkerPanel() {
             </div>
           </section>
 
+          {/* ===================== DETALLE DEL CULTIVO (mismo diseño que el admin) ===================== */}
           <section id="detalle-cultivo-section" className={`content-section ${activeSection === 'detalle-cultivo' ? 'active' : ''}`}>
             <div className="section-header">
-              <button type="button" className="btn-back" id="btn-back-cultivos" onClick={backToCultivos}>
+              <button type="button" className="btn-back" onClick={backToCultivos}>
                 ← Volver a Cultivos
               </button>
             </div>
@@ -1835,18 +1964,11 @@ export default function WorkerPanel() {
               <>
                 <div className="cultivo-estado-container">
                   <label className="estado-label">Estado actual:</label>
-                  {(() => {
-                    const estadoRaw = selectedCultivo.estado || ''
-                    const estadoKey = estadoRaw ? estadoRaw.toLowerCase().replace(/\s+/g, '-') : 'desconocido'
-                    const estadoLabel = estadoRaw ? estadoRaw.replace(/-/g, ' ').replace(/\s+/g, ' ').trim() : '--'
-                    return (
-                      <span id="cultivo-estado-badge" className={`detalle-cultivo-badge-estado detalle-cultivo-badge-estado-${estadoKey}`}>
-                        {estadoLabel}
-                      </span>
-                    )
-                  })()}
+                  <span className={`detalle-cultivo-badge-estado detalle-cultivo-badge-estado-${estadoClassName(selectedCultivo.estado)}`}>
+                    {estadoText(selectedCultivo.estado)}
+                  </span>
                 </div>
-                {isSelectedCultivoCerrado && (
+                {isSelectedCultivoCerrado ? (
                   <div className="detalle-cultivo-readonly-note">
                     <div className="readonly-note-icon">🔒</div>
                     <div className="readonly-note-content">
@@ -1854,7 +1976,22 @@ export default function WorkerPanel() {
                       <p>No se pueden agregar etapas, costos ni cosechas. Todas sus etapas quedaron finalizadas.</p>
                     </div>
                   </div>
-                )}
+                ) : !etapaActualDetalle && !isLoadingEtapas ? (
+                  <div className="detalle-cultivo-readonly-note">
+                    <div className="readonly-note-icon">⚠️</div>
+                    <div className="readonly-note-content">
+                      <strong>El cultivo no tiene una etapa en proceso.</strong>
+                      <p>Agrega una etapa para poder registrar costos y cosechas.</p>
+                    </div>
+                  </div>
+                ) : null}
+                <div className="detalle-cultivo-readonly-note">
+                  <div className="readonly-note-icon">👤</div>
+                  <div className="readonly-note-content">
+                    <strong>Solo puedes editar, anular o reanudar los registros que tú creaste.</strong>
+                    <p>Los registros de otras personas aparecen con 🔒. Si alguno tiene un error, avísale al administrador.</p>
+                  </div>
+                </div>
 
                 <div className="info-section" id="etapas-section">
                   <div className="section-info-header">
@@ -1874,11 +2011,7 @@ export default function WorkerPanel() {
                         value={searchEtapaTerm}
                         onChange={(e) => setSearchEtapaTerm(e.target.value)}
                       />
-                      <button
-                        type="button"
-                        className="btn-search"
-                        onClick={() => setSearchEtapaTerm('')}
-                      >
+                      <button type="button" className="btn-search" onClick={() => setSearchEtapaTerm('')}>
                         Limpiar
                       </button>
                     </div>
@@ -1895,17 +2028,12 @@ export default function WorkerPanel() {
                       </select>
                     </div>
                   </div>
-                  <StateFilterMenu
-                    states={[ 'ACTIVO', 'ANULADO' ]}
-                    activeState={etapasEstado}
-                    onStateChange={(s) => setEtapasEstado(s)}
-                    labels={{ ACTIVO: 'ACTIVOS', ANULADO: 'ANULADOS' }}
-                  />
+                  {registroFilter(etapasEstado, setEtapasEstado)}
                   <div className="table-container">
                     <table className="data-table">
                       <thead>
                         <tr className="table-title-row">
-                          <th colSpan={etapasEstado === 'ACTIVO' ? 6 : 5}>Etapas Registradas</th>
+                          <th colSpan={6}>Etapas Registradas</th>
                         </tr>
                         <tr>
                           <th>Nombre</th>
@@ -1913,18 +2041,48 @@ export default function WorkerPanel() {
                           <th>Fecha Inicio</th>
                           <th>Fecha Final</th>
                           <th>Estado</th>
-                          {etapasEstado === 'ACTIVO' && <th>Acciones</th>}
+                          <th>Acciones</th>
                         </tr>
                       </thead>
-                      <tbody id="etapas-tbody">
+                      <tbody>
                         {isLoadingEtapas ? (
-                          <tr className="data-item">
-                            <td colSpan={etapasEstado === 'ACTIVO' ? 6 : 5} style={{ textAlign: 'center', color: '#666', padding: 20 }}>
-                              Cargando etapas...
-                            </td>
-                          </tr>
+                          emptyRow(6, 'Cargando etapas...')
+                        ) : filteredEtapas.length === 0 ? (
+                          emptyRow(6, 'No se encontraron registros asociados.')
                         ) : (
-                          etapasRows
+                          filteredEtapas.map((etapa, i) => {
+                            const isActiveStage = String(etapa.estado || '').toLowerCase() === 'en proceso'
+                            return (
+                              <tr
+                                key={etapa.id ?? i}
+                                className="data-item"
+                                style={isActiveStage ? { backgroundColor: '#e7f6ff' } : undefined}
+                              >
+                                <td data-field="nombre">
+                                  <span className="detalle-cultivo-badge-etapa">{etapa.nombre}</span>
+                                </td>
+                                <td data-field="descripcion">{etapa.descripcion || '--'}</td>
+                                <td data-field="fecha-inicio">{formatDateValue(etapa.fechaInicio || etapa.fecha_inicio)}</td>
+                                <td data-field="fecha-final">{formatDateValue(etapa.fechaFinal || etapa.fecha_final)}</td>
+                                <td data-field="estado">
+                                  <span className={`detalle-cultivo-badge-estado detalle-cultivo-badge-estado-${estadoClassName(etapa.estado)}`}>
+                                    {estadoText(etapa.estado)}
+                                  </span>
+                                </td>
+                                <td data-field="acciones">
+                                  {recordActions(etapa, {
+                                    onEdit: () => handleOpenEditEtapa(etapa),
+                                    onAnular: () => handleDeleteEtapa(etapa),
+                                    onReanudar: () => handleResumeRecord({
+                                      id: etapa.id ?? etapa.idetapacultivo ?? etapa.idetapa_cultivo ?? etapa.idEtapaCultivo,
+                                      tipo: 'Etapa',
+                                      updateState: changeEtapaState,
+                                    }),
+                                  })}
+                                </td>
+                              </tr>
+                            )
+                          })
                         )}
                       </tbody>
                     </table>
@@ -1960,17 +2118,12 @@ export default function WorkerPanel() {
                       />
                     </div>
                   </div>
-                  <StateFilterMenu
-                    states={[ 'ACTIVO', 'ANULADO' ]}
-                    activeState={detalleCosechasEstado}
-                    onStateChange={(s) => setDetalleCosechasEstado(s)}
-                    labels={{ ACTIVO: 'ACTIVOS', ANULADO: 'ANULADOS' }}
-                  />
+                  {registroFilter(detalleCosechasEstado, setDetalleCosechasEstado)}
                   <div className="table-container">
                     <table className="data-table">
                       <thead>
                         <tr className="table-title-row">
-                          <th colSpan={detalleCosechasEstado === 'ACTIVO' ? 6 : 5}>Cosechas Realizadas</th>
+                          <th colSpan={6}>Cosechas Realizadas</th>
                         </tr>
                         <tr>
                           <th>Fecha</th>
@@ -1978,42 +2131,33 @@ export default function WorkerPanel() {
                           <th>Unidad Medida</th>
                           <th>Precio</th>
                           <th>Tipo Precio</th>
-                          {detalleCosechasEstado === 'ACTIVO' && <th>Acciones</th>}
+                          <th>Acciones</th>
                         </tr>
                       </thead>
-                      <tbody id="cosechas-tbody">
+                      <tbody>
                         {isLoadingCosechas ? (
-                          <tr className="data-item">
-                            <td colSpan={detalleCosechasEstado === 'ACTIVO' ? 6 : 5} style={{ textAlign: 'center', color: '#666', padding: 20 }}>
-                              Cargando cosechas...
-                            </td>
-                          </tr>
+                          emptyRow(6, 'Cargando cosechas...')
                         ) : filteredCosechas.length === 0 ? (
-                          <tr className="data-item">
-                            <td colSpan={detalleCosechasEstado === 'ACTIVO' ? 6 : 5} style={{ textAlign: 'center', color: '#666' }}>
-                              No se encontraron cosechas registradas.
-                            </td>
-                          </tr>
+                          emptyRow(6, 'No se encontraron registros asociados.')
                         ) : (
                           filteredCosechas.map((cosecha, i) => (
                             <tr key={cosecha.id ?? i} className="data-item">
-                              <td data-field="fecha">{formatDateDisplay(cosecha.fecha || cosecha.fechaCosecha || cosecha.fecha_cosecha)}</td>
-                              <td data-field="cantidad">{cosecha.cantidad || cosecha.cantidad_cosechada || '--'}</td>
-                              <td data-field="unidad">{cosecha.unidad || cosecha.unidad_medida || cosecha.unidad?.nombre || cosecha.unidadMedida || '--'}</td>
-                              <td data-field="precio">{formatMoneyDisplay(cosecha.precio || cosecha.precio_unitario)}</td>
-                              <td data-field="tipo-precio">{cosecha.tipoPrecio || cosecha.tipo_precio || cosecha.tipoprecio || cosecha.tipoPrecio?.nombre || '--'}</td>
-                              {detalleCosechasEstado === 'ACTIVO' && (
-                                <td data-field="acciones">
-                                  <div className="action-buttons">
-                                    <button type="button" className="btn-icon btn-edit" title="Editar" onClick={() => handleOpenEditCosecha(cosecha)}>
-                                      ✏️
-                                    </button>
-                                    <button type="button" className="btn-icon btn-delete" title="Anular" onClick={() => handleDeleteCosecha(cosecha)}>
-                                      {'\uD83D\uDEAB'}
-                                    </button>
-                                  </div>
-                                </td>
-                              )}
+                              <td data-field="fecha">{formatDateValue(cosecha.fechaCosecha || cosecha.fecha_cosecha || cosecha.fecha)}</td>
+                              <td data-field="cantidad">{formatCantidadValue(cosecha.cantidad ?? cosecha.cantidad_cosechada)}</td>
+                              <td data-field="unidad">{cosecha.unidad || cosecha.unidad_medida || cosecha.unidadMedida || '--'}</td>
+                              <td data-field="precio">{formatMoneyDisplay(cosecha.precio ?? cosecha.precio_unitario)}</td>
+                              <td data-field="tipo-precio">{cosecha.tipoPrecio || cosecha.tipoprecio || cosecha.tipo_precio || '--'}</td>
+                              <td data-field="acciones">
+                                {recordActions(cosecha, {
+                                  onEdit: () => handleOpenEditCosecha(cosecha),
+                                  onAnular: () => handleDeleteCosecha(cosecha),
+                                  onReanudar: () => handleResumeRecord({
+                                    id: cosecha.id ?? cosecha.idcosecha,
+                                    tipo: 'Cosecha',
+                                    updateState: changeCosechaState,
+                                  }),
+                                })}
+                              </td>
                             </tr>
                           ))
                         )}
@@ -2034,72 +2178,62 @@ export default function WorkerPanel() {
                   <div className="search-filter-wrapper">
                     <div className="filter-wrapper">
                       <label className="filter-label">Filtrar por etapa:</label>
-                      <select className="filter-select filter-etapa-costos" value={filterEtapa} onChange={(e) => setFilterEtapa(e.target.value)}>
+                      <select className="filter-select" value={filterEtapa} onChange={(e) => setFilterEtapa(e.target.value)}>
                         <option value="todos">Todos</option>
-                        <option value="preparacion">Preparación</option>
-                        <option value="siembra">Siembra</option>
-                        <option value="crecimiento">Crecimiento</option>
-                        <option value="en-produccion">En Producción</option>
-                        <option value="cosecha">Cosecha</option>
+                        {costoEtapaFiltro.map((value) => (
+                          <option key={value} value={value}>{value}</option>
+                        ))}
                       </select>
                     </div>
                     <div className="filter-wrapper">
                       <label className="filter-label">Filtrar por categoría:</label>
-                      <select className="filter-select filter-categoria-costos" value={filterCat} onChange={(e) => setFilterCat(e.target.value)}>
+                      <select className="filter-select" value={filterCat} onChange={(e) => setFilterCat(e.target.value)}>
                         <option value="todos">Todos</option>
-                        <option value="mano-obra">Mano de Obra</option>
-                        <option value="materia-prima">Materia Prima</option>
-                        <option value="servicios">Servicios</option>
-                        <option value="costos-indirectos">Costos Indirectos</option>
+                        {costoCategoriaFiltro.map((value) => (
+                          <option key={value} value={value}>{value}</option>
+                        ))}
                       </select>
                     </div>
                     <div className="filter-wrapper">
-                      <label className="filter-label">Filtrar por estado de pago:</label>
-                      <select className="filter-select filter-estado-pago-cultivo" value={filterEstadoPago} onChange={(e) => setFilterEstadoPago(e.target.value)}>
+                      <label className="filter-label">Estado de pago:</label>
+                      <select className="filter-select" value={filterEstadoPago} onChange={(e) => setFilterEstadoPago(e.target.value)}>
                         <option value="todos">Todos</option>
-                        <option value="pagado">Pagado</option>
-                        <option value="pendiente">Pendiente</option>
-                        <option value="cancelado">Cancelado</option>
+                        {costoEstadoPagoFiltro.map((value) => (
+                          <option key={value} value={value}>{value}</option>
+                        ))}
                       </select>
                     </div>
                     <div className="filter-wrapper" style={{ width: '100%' }}>
                       <label className="filter-label">Rango de fechas:</label>
                       <div className="date-range">
-                        <input type="date" className="filter-date filter-fecha-desde" value={filterDesde} onChange={(e) => setFilterDesde(e.target.value)} />
+                        <input type="date" className="filter-date" value={filterDesde} onChange={(e) => setFilterDesde(e.target.value)} />
                         <span className="date-separator">-</span>
-                        <input type="date" className="filter-date filter-fecha-hasta" value={filterHasta} onChange={(e) => setFilterHasta(e.target.value)} />
+                        <input type="date" className="filter-date" value={filterHasta} onChange={(e) => setFilterHasta(e.target.value)} />
                       </div>
                     </div>
                   </div>
 
                   <div className="totales-bar">
+                    {detalleCostosEstado === 'ANULADO' ? (
+                      <span className="total-item">Los costos anulados no se suman en ningún total.</span>
+                    ) : (
+                      <span className="total-item">
+                        Total: <strong>{Agro.formatCOP(costosTotales.total)}</strong>
+                      </span>
+                    )}
                     <span className="total-item">
-                      Total:{' '}
-                      <strong id="total-costos">
-                        {new Intl.NumberFormat('es-CO', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(costosTotales.total)}
-                      </strong>
-                    </span>
-                    <span className="total-item">
-                      Registros:{' '}
-                      <strong id="total-registros">{costosTotales.count}</strong>
+                      {detalleCostosEstado === 'ANULADO' ? 'Anulados' : 'Registros'}: <strong>{costosTotales.count}</strong>
                     </span>
                   </div>
 
-                  <StateFilterMenu
-                    states={[ 'ACTIVO', 'ANULADO' ]}
-                    activeState={detalleCostosEstado}
-                    onStateChange={(s) => setDetalleCostosEstado(s)}
-                    labels={{ ACTIVO: 'ACTIVOS', ANULADO: 'ANULADOS' }}
-                  />
+                  {registroFilter(detalleCostosEstado, setDetalleCostosEstado)}
                   <div className="table-container">
                     <table className="data-table costos-table">
                       <thead>
                         <tr className="table-title-row">
-                          <th colSpan={detalleCostosEstado === 'ACTIVO' ? 9 : 8} style={{ backgroundColor: 'var(--bg-header)' }}>
-                            Costos Registrados del Cultivo
-                          </th>
+                          <th colSpan={9}>Costos Registrados del Cultivo</th>
                         </tr>
-                        <tr style={{ backgroundColor: 'var(--bg-header)' }}>
+                        <tr>
                           <th>Fecha</th>
                           <th>Usuario</th>
                           <th>Categoría</th>
@@ -2108,89 +2242,72 @@ export default function WorkerPanel() {
                           <th>Info Adicional</th>
                           <th>Valor</th>
                           <th>Estado</th>
-                          {detalleCostosEstado === 'ACTIVO' && <th>Acciones</th>}
+                          <th>Acciones</th>
                         </tr>
                       </thead>
-                      <tbody id="costos-cultivo-tbody">
+                      <tbody>
                         {isLoadingCostos ? (
-                          <tr className="data-item">
-                            <td colSpan={detalleCostosEstado === 'ACTIVO' ? 9 : 8} style={{ textAlign: 'center', color: '#666', padding: 20 }}>
-                              Cargando costos...
-                            </td>
-                          </tr>
+                          emptyRow(9, 'Cargando costos del cultivo...')
+                        ) : costosSource.length === 0 ? (
+                          emptyRow(9, 'No se encontraron registros asociados.')
                         ) : filteredCostos.length === 0 ? (
-                          <tr className="data-item">
-                            <td colSpan={detalleCostosEstado === 'ACTIVO' ? 9 : 8} style={{ textAlign: 'center', color: '#666', padding: 20 }}>
-                              No se encontraron costos con los filtros aplicados.
-                            </td>
-                          </tr>
+                          emptyRow(9, 'No se encontraron costos con los filtros aplicados.')
                         ) : (
                           filteredCostos.map((costo, i) => {
-                            const isMp = String(costo.categoria || '').trim().toLowerCase() === 'materia prima'
-                            const toastClass = isMp ? 'clickeable-materia-prima' : ''
+                            const isMp = normalizeKey(costo.categoria) === 'materia-prima'
+                            const pagoEstado = costo.estado_pago || costo.estado || 'Pendiente'
+                            const valorNum = typeof costo.valor === 'number' ? costo.valor : parseMoneyValue(costo.valor)
+                            const valorTexto = costo.valor == null || costo.valor === ''
+                              ? '--'
+                              : (isMp ? formatMateriaPrimaCOP(Number.isFinite(Number(costo.valor)) ? Number(costo.valor) : valorNum) : Agro.formatCOP(valorNum))
+                            const catSuffix = categoriaClassSuffix(costo.categoria)
                             return (
                               <tr
-                                key={i}
-                                className={`data-item ${toastClass}`}
+                                key={costo.id ?? i}
+                                className={`data-item ${isMp ? 'clickeable-materia-prima' : ''}`}
                                 style={{ cursor: isMp ? 'pointer' : undefined }}
                                 title={isMp ? 'Haz clic para ver el detalle de productos y subtotales.' : undefined}
-                                tabIndex={isMp ? 0 : undefined}
-                                aria-label={isMp ? 'Ver detalle del consumo de Materia Prima' : undefined}
                                 onClick={(e) => {
-                                  if (!isMp) return
-                                  if (e.target.closest('.action-buttons')) return
-                                  openInventario(costo)
-                                }}
-                                onKeyDown={(event) => {
-                                  if (!isMp || (event.key !== 'Enter' && event.key !== ' ')) return
-                                  if (event.target.closest('.action-buttons')) return
-                                  event.preventDefault()
+                                  if (!isMp || e.target.closest('.action-buttons')) return
                                   openInventario(costo)
                                 }}
                               >
-                                <td data-field="fecha">{formatDateDisplay(costo.fecha)}</td>
+                                <td data-field="fecha">{formatDateValue(costo.fecha)}</td>
                                 <td data-field="usuario">{costo.usuario || '--'}</td>
                                 <td data-field="categoria">
-                                  <span className={`detalle-cultivo-badge-categoria cat-${(costo.categoria || '').toLowerCase().replace(/ /g, '-')}`}>
-                                    {costo.categoria || '--'}
+                                  <span className={`detalle-cultivo-badge-categoria cat-${catSuffix}`}>
+                                    {costo.categoria || 'Sin categoría'}
                                   </span>
                                 </td>
                                 <td data-field="subcategoria">
-                                  <span className={`detalle-cultivo-badge-subcategoria sub-cat-${(costo.categoria || '').toLowerCase().replace(/ /g, '-')}`}>
+                                  <span className={`detalle-cultivo-badge-subcategoria sub-cat-${catSuffix}`}>
                                     {costo.subcategoria || '--'}
                                   </span>
                                 </td>
                                 <td data-field="etapa">
-                                  <span className={`detalle-cultivo-badge-etapa detalle-cultivo-badge-etapa-${normEtapaKey(costo.etapa)}`}>
-                                    {costo.etapa || '--'}
-                                  </span>
+                                  <span className="detalle-cultivo-badge-etapa">{costo.etapa || '--'}</span>
                                 </td>
                                 <td data-field="descripcion">
                                   {costo.descripcion || '--'}
                                   {isMp ? <small className="mp-cost-details-hint">Ver detalle del consumo</small> : null}
                                 </td>
-                                <td data-field="valor">
-                                  {isMp
-                                    ? (costo.valor == null ? '--' : formatMateriaPrimaCOP(costo.valor))
-                                    : formatMoneyDisplay(costo.valor)}
-                                </td>
+                                <td data-field="valor">{valorTexto}</td>
                                 <td data-field="estado">
-                                  <span className={`detalle-cultivo-badge-estado detalle-cultivo-badge-estado-${(costo.estado_pago || costo.estado || 'pendiente').toString().toLowerCase().replace(/\s+/g, '-')}`}>
-                                    {(costo.estado_pago || costo.estado || 'Pendiente').toString().replace(/-/g, ' ')}
+                                  <span className={`detalle-cultivo-badge-estado detalle-cultivo-badge-estado-${estadoClassName(pagoEstado)}`}>
+                                    {estadoText(pagoEstado)}
                                   </span>
                                 </td>
-                                {detalleCostosEstado === 'ACTIVO' && (
-                                  <td data-field="acciones">
-                                    <div className="action-buttons">
-                                      <button type="button" className="btn-icon btn-edit" title="Editar" onClick={() => handleOpenEditCosto(costo)}>
-                                        ✏️
-                                      </button>
-                                      <button type="button" className="btn-icon btn-delete" title="Anular" onClick={() => handleDeleteCosto(costo)}>
-                                        {'\uD83D\uDEAB'}
-                                      </button>
-                                    </div>
-                                  </td>
-                                )}
+                                <td data-field="acciones">
+                                  {recordActions(costo, {
+                                    onEdit: () => handleOpenEditCosto(costo),
+                                    onAnular: () => handleDeleteCosto(costo),
+                                    onReanudar: () => handleResumeRecord({
+                                      id: costo.id ?? costo.idcosto,
+                                      tipo: 'Costo',
+                                      updateState: changeCostoState,
+                                    }),
+                                  })}
+                                </td>
                               </tr>
                             )
                           })
@@ -2219,6 +2336,7 @@ export default function WorkerPanel() {
           fieldOptions={modalFieldOptions}
           initialData={modalInitialData}
           isEditing={isEditingModal}
+          submitButtonText={isSavingEtapa || isSavingCosecha || isSavingCosto ? 'Guardando…' : undefined}
           materiaPrimaContext={{
             // Las salidas de Materia Prima son las de la finca en la que está posicionado el usuario.
             fincaId: validFincaId,

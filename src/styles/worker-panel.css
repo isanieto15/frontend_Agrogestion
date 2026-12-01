@@ -1,101 +1,342 @@
-/* Worker Panel specific badge styles - isolated to avoid conflicts with Admin Panel badges */
+/* ==========================================
+   PANEL DEL TRABAJADOR
+   Usa las variables de admin-panel.css (cambian solas en modo oscuro).
+   ========================================== */
 
-/* Estado badges */
-.worker-cultivo-badge-estado {
-  display: inline-block;
-  padding: 8px 16px;
-  border-radius: 20px;
-  font-size: 0.85em;
-  font-weight: 600;
-  text-align: center;
-  min-width: 100px;
-  letter-spacing: 0.3px;
-  text-transform: capitalize;
-  color: var(--text-white);
+.wp {
+    --wp-card: var(--bg-white);
+    --wp-line: var(--border-color);
+    --wp-muted: var(--text-light);
+    --wp-soft: rgba(74, 124, 89, 0.08);
+    --wp-accent: var(--primary-color);
+    --wp-warn: #b26a00;
+    --wp-warn-soft: rgba(242, 166, 0, 0.12);
+    --wp-danger: #b3302f;
+    --wp-radius: 14px;
+    --wp-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 14px rgba(0, 0, 0, 0.05);
+    font-family: var(--font-cuerpo);
+    color: var(--text-dark);
 }
 
-.worker-cultivo-badge-estado-finalizado {
-  background-color: var(--status-finalizado);
-  box-shadow: 0 2px 8px var(--status-finalizado-transparent);
+html.dark-mode .wp {
+    --wp-soft: rgba(125, 255, 176, 0.07);
+    --wp-accent: #7dffb0;
+    --wp-warn: #f5b942;
+    --wp-warn-soft: rgba(245, 185, 66, 0.12);
+    --wp-danger: #ff8a80;
+    --wp-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 
-.worker-cultivo-badge-estado-en-proceso {
-  background-color: var(--status-proceso);
-  box-shadow: 0 2px 8px var(--status-proceso-transparent);
+.wp.content-section.active {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
 }
 
-.worker-cultivo-badge-estado-desconocido {
-  background-color: #7f8c8d;
-  color: var(--text-white);
+.wp-muted { color: var(--wp-muted); }
+
+.wp-empty {
+    padding: 28px 16px;
+    border: 1px dashed var(--wp-line);
+    border-radius: 12px;
+    text-align: center;
+    color: var(--wp-muted);
+    background: var(--wp-card);
 }
 
-/* Etapa badges (ovaladas, color naranja) */
-.worker-cultivo-badge-etapa {
-  display: inline-block;
-  padding: 8px 14px;
-  border-radius: 999px;
-  font-size: 0.85em;
-  font-weight: 600;
-  letter-spacing: 0.3px;
-  text-align: center;
-  vertical-align: middle;
-  white-space: nowrap;
-  text-transform: capitalize;
-  background-color: var(--etapa-color);
-  color: #ffffff;
-  box-shadow: 0 2px 8px rgba(243, 156, 18, 0.24);
+/* ---------- Bienvenida ---------- */
+.wp-hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 22px 24px;
+    border-radius: var(--wp-radius);
+    background: linear-gradient(120deg, var(--primary-dark), var(--primary-color));
+    color: #fff;
+    box-shadow: var(--wp-shadow);
 }
 
-/* Smaller etapa badge for costs table */
-.worker-cultivo-badge-etapa-small {
-  display: inline-block;
-  padding: 6px 10px;
-  border-radius: 999px;
-  font-size: 0.82em;
-  font-weight: 600;
-  color: #ffffff;
-  background-color: var(--etapa-color);
-  box-shadow: 0 2px 6px rgba(243,156,18,0.18);
+html.dark-mode .wp-hero {
+    background: linear-gradient(120deg, #142a1e, #1f3d2b);
+    border: 1px solid var(--wp-line);
 }
 
-/* Categoria badges - keep same visual colors but isolated names */
-.worker-cultivo-badge-categoria {
-  display: inline-block;
-  padding: 6px 10px;
-  border-radius: 8px;
-  font-size: 0.85em;
-  font-weight: 600;
-  text-align: center;
-  color: var(--text-white);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+.wp-hero h2 {
+    margin: 2px 0 4px;
+    font-family: var(--font-titulo);
+    font-size: 1.7rem;
+    color: #fff;
 }
 
-.worker-cultivo-badge-categoria.cat-mano-obra { background-color: var(--cat-mano-obra); }
-.worker-cultivo-badge-categoria.cat-materia-prima { background-color: var(--cat-materia-prima); }
-.worker-cultivo-badge-categoria.cat-servicios { background-color: var(--cat-servicios); }
-.worker-cultivo-badge-categoria.cat-costos-indirectos { background-color: var(--cat-costos-indirectos); }
-
-/* Subcategoria badges (lighter tint) */
-.worker-cultivo-badge-subcategoria {
-  display: inline-block;
-  padding: 6px 10px;
-  border-radius: 10px;
-  font-size: 0.85em;
-  font-weight: 600;
-  color: var(--text-dark);
-  box-shadow: 0 3px 10px rgba(0,0,0,0.10);
+.wp-hero p {
+    margin: 0;
+    opacity: 0.92;
 }
 
-.worker-cultivo-badge-subcategoria.sub-cat-mano-obra { background-color: rgba(46,125,50,0.12); color: #145a22; }
-.worker-cultivo-badge-subcategoria.sub-cat-materia-prima { background-color: rgba(21,101,192,0.12); color: #083a63; }
-.worker-cultivo-badge-subcategoria.sub-cat-servicios { background-color: rgba(106,27,154,0.12); color: #3e0f52; }
-.worker-cultivo-badge-subcategoria.sub-cat-costos-indirectos { background-color: rgba(255,111,0,0.12); color: #663f00; }
+.wp-eyebrow {
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    opacity: 0.85 !important;
+}
 
-/* Generic worker namespace safety: ensure selector specificity inside worker detail section */
-#detalle-cultivo-section .worker-cultivo-badge-estado,
-#detalle-cultivo-section .worker-cultivo-badge-etapa,
-#detalle-cultivo-section .worker-cultivo-badge-categoria,
-#detalle-cultivo-section .worker-cultivo-badge-subcategoria,
-#detalle-cultivo-section .worker-cultivo-badge-etapa-small {
-  /* visual properties already defined above; this block ensures these rules apply within the worker detail context */
+.wp-hero__hint {
+    font-size: 0.85rem;
+    opacity: 0.85;
+}
+
+/* ---------- Indicadores ---------- */
+.wp-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+}
+
+.wp-stat {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--wp-line);
+    border-radius: var(--wp-radius);
+    background: var(--wp-card);
+    box-shadow: var(--wp-shadow);
+}
+
+.wp-stat__icon {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: var(--wp-soft);
+    font-size: 1.3rem;
+    flex-shrink: 0;
+}
+
+.wp-stat strong {
+    display: block;
+    font-size: 1.6rem;
+    line-height: 1.1;
+}
+
+.wp-stat span:not(.wp-stat__icon) {
+    font-size: 0.85rem;
+    color: var(--wp-muted);
+}
+
+.wp-stat--warn {
+    border-color: rgba(242, 166, 0, 0.5);
+    background: var(--wp-warn-soft);
+}
+
+/* ---------- Tarjetas ---------- */
+.wp-card {
+    padding: 20px 22px;
+    border: 1px solid var(--wp-line);
+    border-radius: var(--wp-radius);
+    background: var(--wp-card);
+    box-shadow: var(--wp-shadow);
+    min-width: 0;
+}
+
+.wp-card__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.wp-card__head h3 {
+    margin: 0;
+    font-family: var(--font-titulo);
+    font-size: 1.2rem;
+}
+
+.wp-card__head p {
+    margin: 4px 0 0;
+    font-size: 0.86rem;
+    color: var(--wp-muted);
+}
+
+.wp-help ol {
+    margin: 8px 0 0;
+    padding-left: 20px;
+    line-height: 1.7;
+    color: var(--wp-muted);
+}
+
+.wp-help h3 {
+    margin: 0;
+    font-family: var(--font-titulo);
+    font-size: 1.1rem;
+}
+
+.wp-help strong { color: var(--text-dark); }
+
+/* ---------- Botones ---------- */
+.wp-link {
+    border: 0;
+    background: none;
+    padding: 4px 0;
+    color: var(--wp-accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.wp-link:hover { text-decoration: underline; }
+
+.wp-chip-btn:focus-visible,
+.wp-crop__main:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+/* ---------- Cultivos (tarjetas) ---------- */
+.wp-crop-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+}
+
+.wp-crop {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--wp-line);
+    border-left: 4px solid var(--primary-color);
+    border-radius: 12px;
+    background: var(--wp-card);
+    box-shadow: var(--wp-shadow);
+    overflow: hidden;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.wp-crop:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.08);
+}
+
+.wp-crop--closed { border-left-color: var(--wp-line); }
+
+.wp-crop__main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 16px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.wp-crop__top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.wp-crop__top h4 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
+.wp-crop__meta {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--wp-muted);
+}
+
+.wp-crop__stage {
+    margin: 4px 0 0;
+    font-size: 0.86rem;
+}
+
+.wp-crop__stage--warn { color: var(--wp-warn); }
+
+.wp-crop__actions {
+    display: flex;
+    gap: 6px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--wp-line);
+    background: var(--wp-soft);
+}
+
+.wp-chip-btn {
+    flex: 1;
+    min-height: 34px;
+    padding: 0 8px;
+    border: 1px solid var(--wp-line);
+    border-radius: 8px;
+    background: var(--wp-card);
+    color: var(--text-dark);
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.wp-chip-btn:hover:not(:disabled) { border-color: var(--primary-color); }
+
+.wp-chip-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* ---------- Estados (insignias) ---------- */
+.wp-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    background: rgba(127, 140, 141, 0.15);
+    color: var(--text-dark);
+}
+
+.wp-badge--en-proceso { background: rgba(37, 125, 224, 0.14); color: #1b64be; }
+.wp-badge--finalizado { background: rgba(10, 172, 35, 0.14); color: #1f7a3a; }
+.wp-badge--en-pausa { background: rgba(242, 166, 0, 0.16); color: #8a5a00; }
+.wp-badge--perdido,
+.wp-badge--suspendido { background: rgba(220, 60, 61, 0.12); color: #b3302f; }
+
+html.dark-mode .wp-badge--en-proceso { color: #84b9f3; }
+html.dark-mode .wp-badge--finalizado { color: #6fd08c; }
+html.dark-mode .wp-badge--en-pausa { color: #f5b942; }
+html.dark-mode .wp-badge--perdido,
+html.dark-mode .wp-badge--suspendido { color: #ff8a80; }
+
+/* ---------- Mis cultivos y detalle: usan las clases del panel admin ----------
+   Solo se agrega el candado de los registros creados por otras personas. */
+.worker-readonly-lock {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    font-size: 1rem;
+    opacity: 0.65;
+    cursor: help;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 760px) {
+    .wp-hero { padding: 18px; }
+    .wp-hero h2 { font-size: 1.4rem; }
+    .wp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .wp-card { padding: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wp-crop { transition: none; }
 }

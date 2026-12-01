@@ -174,14 +174,22 @@ export function getDetalleCultivo(cultivoId) {
   return detallesCultivos[cultivoId] || { etapas: [], cosechas: [], costos: [] }
 }
 
+// Los registros anulados/archivados no cuentan como ingreso ni como gasto.
+function isRegistroActivo(item) {
+  const raw = item?.estado_registro ?? item?.estadoRegistro
+  if (raw == null) return true
+  const s = String(raw).trim().toUpperCase()
+  return s === '1' || s === 'ACTIVO' || s === 'TRUE'
+}
+
 export function computeCultivoIngresos(cultivoId) {
   const detalle = getDetalleCultivo(cultivoId)
-  return (detalle.cosechas || []).reduce((acc, c) => acc + (Number(c.cantidad) || 0) * parseMoney(c.precio), 0)
+  return (detalle.cosechas || []).filter(isRegistroActivo).reduce((acc, c) => acc + (Number(c.cantidad) || 0) * parseMoney(c.precio), 0)
 }
 
 export function computeCultivoCostos(cultivoId) {
   const detalle = getDetalleCultivo(cultivoId)
-  return (detalle.costos || []).reduce((acc, c) => acc + parseMoney(c.valor), 0)
+  return (detalle.costos || []).filter(isRegistroActivo).reduce((acc, c) => acc + parseMoney(c.valor), 0)
 }
 
 export function computeFincaResumen(fincaId) {
@@ -190,7 +198,7 @@ export function computeFincaResumen(fincaId) {
   const ingresos = cs.reduce((acc, c) => acc + computeCultivoIngresos(c.id), 0)
   const produccionKg = cs.reduce((acc, c) => {
     const detalle = getDetalleCultivo(c.id)
-    const total = (detalle.cosechas || []).reduce((a, x) => a + (Number(x.cantidad) || 0), 0)
+    const total = (detalle.cosechas || []).filter(isRegistroActivo).reduce((a, x) => a + (Number(x.cantidad) || 0), 0)
     return acc + total
   }, 0)
   const activos = cs.filter((c) => c.estado !== 'finalizado').length

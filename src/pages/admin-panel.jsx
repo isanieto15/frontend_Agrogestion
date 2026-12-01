@@ -1935,7 +1935,11 @@ export default function AdminPanel() {
     playWarning()
     const confirmed = await Swal.fire({
       title: 'Costo 🚫',
-      text: `Este costo dejará de participar en los análisis y reportes económicos del sistema.\n\nSi el registro contiene información incorrecta, puede editarlo en lugar de anularlo.\n\n¿Desea continuar?`,
+      text: `Este costo dejará de participar en los análisis y reportes económicos del sistema.${
+        /materia\s*prima/i.test(String(costo?.categoria || ''))
+          ? '\n\nLas cantidades usadas volverán a quedar disponibles en las salidas de inventario. Si luego lo reanuda, se volverán a descontar.'
+          : ''
+      }\n\nSi el registro contiene información incorrecta, puede editarlo en lugar de anularlo.\n\n¿Desea continuar?`,
       icon: 'warning',
       showCancelButton: true,
       confirmButtonText: 'Sí, anular',
@@ -2902,7 +2906,10 @@ export default function AdminPanel() {
 
   const costosDetalleTotales = useMemo(() => {
     if (!visibleCostos || !visibleCostos.length) return { total: 0, count: 0 }
-    const total = visibleCostos.reduce((acc, f) => acc + (Number(f.valor) || 0), 0)
+    // Los costos anulados nunca suman en el total.
+    const total = visibleCostos
+      .filter((f) => getRegistroEstado(f) === 'ACTIVO')
+      .reduce((acc, f) => acc + (Number(f.valor) || 0), 0)
     return { total, count: visibleCostos.length }
   }, [visibleCostos])
 
@@ -2986,7 +2993,10 @@ export default function AdminPanel() {
 
   const costosGeneralesTotales = useMemo(() => {
     if (!visibleCostosGenerales || !visibleCostosGenerales.length) return { total: 0, count: 0 }
-    const total = visibleCostosGenerales.reduce((acc, f) => acc + (Number(f.valor) || 0), 0)
+    // Los costos anulados nunca suman en el total.
+    const total = visibleCostosGenerales
+      .filter((f) => getRegistroEstado(f) === 'ACTIVO')
+      .reduce((acc, f) => acc + (Number(f.valor) || 0), 0)
     return { total, count: visibleCostosGenerales.length }
   }, [visibleCostosGenerales])
 
@@ -4125,11 +4135,15 @@ export default function AdminPanel() {
                   </div>
 
                   <div className="totales-bar">
+                    {detalleCostosEstado === 'ANULADO' ? (
+                      <span className="total-item">Los costos anulados no se suman en ningún total.</span>
+                    ) : (
+                      <span className="total-item">
+                        Total: <strong id="total-costos">{Agro.formatCOP(costosDetalleTotales.total)}</strong>
+                      </span>
+                    )}
                     <span className="total-item">
-                      Total: <strong id="total-costos">{Agro.formatCOP(costosDetalleTotales.total)}</strong>
-                    </span>
-                    <span className="total-item">
-                      Registros: <strong id="total-registros">{costosDetalleTotales.count}</strong>
+                      {detalleCostosEstado === 'ANULADO' ? 'Anulados' : 'Registros'}: <strong id="total-registros">{costosDetalleTotales.count}</strong>
                     </span>
                   </div>
 
@@ -4666,13 +4680,19 @@ export default function AdminPanel() {
             </div>
             <div className="totales-bar">
               <div className="total-item">
-                <span>Costos visibles:</span>
+                <span>{costosGeneralesEstado === 'ANULADO' ? 'Costos anulados:' : 'Costos visibles:'}</span>
                 <strong>{costosGeneralesTotales.count}</strong>
               </div>
-              <div className="total-item">
-                <span>Valor total:</span>
-                <strong>{formatPrecioValue(costosGeneralesTotales.total)}</strong>
-              </div>
+              {costosGeneralesEstado === 'ANULADO' ? (
+                <div className="total-item">
+                  <span>Los costos anulados no se suman en ningún total.</span>
+                </div>
+              ) : (
+                <div className="total-item">
+                  <span>Valor total:</span>
+                  <strong>{formatPrecioValue(costosGeneralesTotales.total)}</strong>
+                </div>
+              )}
             </div>
             <StateFilterMenu
               states={[ 'ACTIVO', 'ANULADO' ]}

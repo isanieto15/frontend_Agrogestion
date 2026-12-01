@@ -1,256 +1,76 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { fetchAuditEvent, fetchAuditEvents } from '../services/auditoriaService';
 import ModalCloseButton from './ModalCloseButton.jsx';
+import {
+  ACTION_INFO,
+  AREA_LABELS,
+  actionInfo,
+  changeRows,
+  describeAuditAction,
+  formatAuditDateTime,
+  formatAuditTime,
+  groupAuditEvents,
+  periodRange,
+  referenceExtra,
+} from '../utils/auditText.js';
+import '../styles/admin-audit.css';
 
-const MODULE_LABELS = {
-  FINCAS: 'Fincas',
-  CULTIVOS: 'Cultivos y etapas',
-  COSTOS: 'Costos',
-  COSECHAS: 'Cosechas',
-  COSTEO: 'Configuración de costeo',
-  USUARIOS: 'Usuarios y asignaciones',
-  REPORTES: 'Reportes',
-};
+const PAGE_SIZE = 25;
 
-const ACTION_LABELS = {
-  CREACION: 'Creación',
-  ACTUALIZACION: 'Modificación',
-  ELIMINACION_FISICA: 'Eliminación',
-  DESACTIVACION: 'Anulación o desactivación',
-  REACTIVACION: 'Reactivación',
-  CAMBIO_ESTADO_REGISTRO: 'Cambio de estado',
-  CAMBIO_CREDENCIAL: 'Cambio de dato sensible',
-  RESTABLECIMIENTO_SOLICITADO: 'Restablecimiento solicitado',
-  CONSULTA_REPORTE: 'Consulta de reporte',
-  EXPORTACION: 'Exportación',
-};
+const PERIODS = [
+  { id: 'hoy', label: 'Hoy' },
+  { id: '7dias', label: 'Últimos 7 días' },
+  { id: 'mes', label: 'Este mes' },
+  { id: 'todo', label: 'Todo' },
+  { id: 'rango', label: 'Elegir fechas' },
+];
 
-const ENTITY_LABELS = {
-  finca: 'Finca',
-  usuario: 'Usuario',
-  usuario_cultivo: 'Asignación de usuario a cultivo',
-  usuario_finca: 'Asignación de usuario a finca',
-  usuario_modulo: 'Acceso de usuario a módulo',
-  usuario_modulos: 'Acceso de usuario a módulo (anterior)',
-  cultivo: 'Cultivo',
-  etapa_cultivo: 'Etapa de cultivo',
-  etapas: 'Catálogo de etapas',
-  tipos_cultivo: 'Tipo de cultivo',
-  estado_cultivo: 'Estado de cultivo',
-  costo: 'Costo',
-  categoria_costo: 'Categoría de costo',
-  subcategoria_costo: 'Subcategoría de costo',
-  estado_pago: 'Estado de pago',
-  cosecha: 'Cosecha',
-  tipo_precio: 'Tipo de precio',
-  unidades_medidas: 'Unidad de medida',
-  etapas_tipo_cultivo: 'Etapa por tipo de cultivo',
-  prorrateo_costos_generales: 'Distribución de costos generales',
-  conversion_unidades_cultivo: 'Conversión de unidades',
-  pago_mano_obra: 'Pago de mano de obra',
-  costo_insumo_detalle: 'Consumo asociado a costo',
-  reportes: 'Reporte',
-};
+// Tipos de registro para "Más opciones" (los técnicos no se listan).
+const ENTITY_OPTIONS = [
+  ['costo', 'Costos'],
+  ['cosecha', 'Cosechas'],
+  ['cultivo', 'Cultivos'],
+  ['etapa_cultivo', 'Etapas de cultivos'],
+  ['finca', 'Fincas'],
+  ['usuario', 'Cuentas de usuario'],
+  ['usuario_finca', 'Fincas asignadas a usuarios'],
+  ['usuario_cultivo', 'Cultivos asignados a usuarios'],
+  ['pago_mano_obra', 'Pagos de mano de obra'],
+  ['categoria_costo', 'Categorías de costo'],
+  ['subcategoria_costo', 'Subcategorías de costo'],
+  ['etapas', 'Catálogo de etapas'],
+  ['tipos_cultivo', 'Tipos de cultivo'],
+  ['prorrateo_costos_generales', 'Distribución de costos generales'],
+  ['reportes', 'Reportes'],
+];
 
-const FIELD_LABELS = {
-  id_usuario: 'Usuario',
-  usuario_id: 'Usuario',
-  id_trabajador: 'Trabajador',
-  idcultivo: 'Cultivo',
-  idfinca: 'Finca',
-  idtipocultivo: 'Tipo de cultivo',
-  idetapa: 'Etapa',
-  idetapacultivo: 'Etapa del cultivo',
-  idetapa_cultivo: 'Etapa del cultivo',
-  idcategoria: 'Categoría',
-  idsubcategoria: 'Subcategoría',
-  idestadocultivo: 'Estado del cultivo',
-  idestado_pago: 'Estado de pago',
-  idunidadmedida: 'Unidad de medida',
-  idtipoprecio: 'Tipo de precio',
-  nombre: 'Nombre',
-  nombre_etapa: 'Etapa',
-  descripcion: 'Descripción',
-  valor: 'Valor',
-  fecha: 'Fecha',
-  fecha_inicio: 'Fecha de inicio',
-  fecha_final: 'Fecha final',
-  fecha_cosecha: 'Fecha de cosecha',
-  cantidad_cosechada: 'Cantidad cosechada',
-  precio_unitario: 'Precio unitario',
-  estado_registro: 'Estado',
-  porcentaje: 'Porcentaje',
-  orden: 'Orden',
-  factor_a_unidad_base: 'Factor a unidad base',
-  es_unidad_base: 'Unidad base',
-  cantidad_utilizada: 'Cantidad utilizada',
-  unidad_medida: 'Unidad',
-  costo_unitario_aplicado: 'Costo unitario aplicado',
-  subtotal: 'Subtotal',
-  id_kardex: 'Movimiento relacionado',
-  correo: 'Correo',
-  telefono: 'Teléfono',
-  identificacion: 'Identificación',
-  id_roles: 'Rol',
-  idmodulo: 'Módulo asignado',
-  id_modulo: 'Módulo asignado',
-  codigo_contable: 'Código contable',
-  incluir_costo_unitario: 'Incluir en costo unitario',
-  fincaId: 'Finca',
-  cultivoId: 'Cultivo',
-  categoriaId: 'Categoría',
-  subcategoriaId: 'Subcategoría',
-  usuarioId: 'Usuario',
-  estadoId: 'Estado',
-  tipoCultivoId: 'Tipo de cultivo',
-  etapaId: 'Etapa',
-  tipoReporte: 'Tipo de reporte',
-  formato: 'Formato',
-  filtros: 'Filtros aplicados',
-  numeroFilas: 'Registros exportados',
-  usuarioObjetivo: 'Usuario al que se envió',
-  medio: 'Medio de restablecimiento',
-  fechaInicio: 'Fecha inicial',
-  fechaFin: 'Fecha final',
-};
-
-const RELATED_FIELD_MAP = {
-  id_usuario: 'usuarios',
-  usuario_id: 'usuarios',
-  idusuario: 'usuarios',
-  id_trabajador: 'usuarios',
-  idcultivo: 'cultivos',
-  idfinca: 'fincas',
-  idtipocultivo: 'tiposCultivo',
-  idetapa: 'etapas',
-  idetapacultivo: 'etapasCultivo',
-  idetapa_cultivo: 'etapasCultivo',
-  idcategoria: 'categorias',
-  idsubcategoria: 'subcategorias',
-  idestadocultivo: 'estadosCultivo',
-  idestado_pago: 'estadosPago',
-  idunidadmedida: 'unidades',
-  idtipoprecio: 'tiposPrecio',
-  id_roles: 'roles',
-  idmodulo: 'modulos',
-  usuarioId: 'usuarios',
-  fincaId: 'fincas',
-  cultivoId: 'cultivos',
-  categoriaId: 'categorias',
-  subcategoriaId: 'subcategorias',
-  tipoCultivoId: 'tiposCultivo',
-  etapaId: 'etapas',
-};
-
-const SENSITIVE_FIELDS = new Set([
-  'password',
-  'password_hash',
-  'passwordhash',
-  'contraseña',
-  'contrasena',
-  'refresh_token',
-  'refresh_token_hash',
-  'token_hash',
-  'token',
-  'access_token',
-  'accesstoken',
-  'refreshtoken',
-  'secret',
-  'code',
-]);
+const SUMMARY_ORDER = ['CREACION', 'ACTUALIZACION', 'DESACTIVACION', 'REACTIVACION', 'ELIMINACION_FISICA'];
 
 const INITIAL_FILTERS = {
-  fechaDesde: '',
-  fechaHasta: '',
+  ...periodRange('7dias'),
   usuarioId: '',
   modulo: '',
   accion: '',
   entidad: '',
   registroId: '',
   busqueda: '',
+  ocultarAutomaticos: true,
 };
 
-function formatDateTime(value) {
-  if (!value) return 'Fecha no disponible';
-  if (typeof value === 'string') {
-    const match = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})\.(\d{6})$/);
-    if (match) {
-      const [, year, month, day, hour, minute, second, fraction] = match;
-      const date = new Date(
-        Date.UTC(
-          Number(year),
-          Number(month) - 1,
-          Number(day),
-          Number(hour),
-          Number(minute),
-          Number(second),
-          Number(fraction.slice(0, 3))
-        )
-      );
-      const formatted = new Intl.DateTimeFormat('es-CO', {
-        dateStyle: 'medium',
-        timeStyle: 'medium',
-        timeZone: 'UTC',
-      }).format(date);
-      return `${formatted}.${fraction}`;
-    }
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return String(value);
-  return new Intl.DateTimeFormat('es-CO', {
-    dateStyle: 'medium',
-    timeStyle: 'medium',
-  }).format(date);
-}
-
-function getFieldLabel(field) {
-  return FIELD_LABELS[field] || field.replaceAll('_', ' ').replace(/^./, (letter) => letter.toUpperCase());
-}
-
-function getValueLabel(field, value, related) {
-  if (value === null || value === undefined || value === '') return 'Sin valor';
-  const relatedTable = RELATED_FIELD_MAP[field];
-  if (relatedTable && related?.[relatedTable]?.[String(value)]) {
-    return `${related[relatedTable][String(value)]} (ID ${value})`;
-  }
-  if (field === 'estado_registro') {
-    return Number(value) === 1 ? 'Activo' : 'Inactivo';
-  }
-  if (typeof value === 'boolean') return value ? 'Sí' : 'No';
-  if (typeof value === 'object') {
-    return JSON.stringify(value, (key, nestedValue) => {
-      const relatedTable = RELATED_FIELD_MAP[key];
-      if (relatedTable && related?.[relatedTable]?.[String(nestedValue)]) {
-        return `${related[relatedTable][String(nestedValue)]} (ID ${nestedValue})`;
-      }
-      return nestedValue;
-    });
-  }
-  return String(value);
-}
-
-function getChangedFields(event) {
-  const before = event.valoresAnteriores || {};
-  const after = event.valoresNuevos || {};
-  const fields = event.columnasModificadas?.length
-    ? event.columnasModificadas
-    : [...new Set([...Object.keys(before), ...Object.keys(after)])];
-  return fields.filter((field) => !SENSITIVE_FIELDS.has(field.toLowerCase()));
+function Sentence({ event }) {
+  return (
+    <>
+      <strong>{event.usuario}</strong> {describeAuditAction(event)}
+    </>
+  );
 }
 
 export default function AdminAudit() {
-  const [draft, setDraft] = useState(INITIAL_FILTERS);
   const [filters, setFilters] = useState(INITIAL_FILTERS);
-  const [events, setEvents] = useState([]);
-  const [filterOptions, setFilterOptions] = useState({
-    usuarios: [],
-    modulos: [],
-    acciones: [],
-    entidades: [],
-  });
+  const [period, setPeriod] = useState('7dias');
+  const [searchDraft, setSearchDraft] = useState('');
   const [page, setPage] = useState(1);
-  const [refreshKey, setRefreshKey] = useState(0);
-  const [pageInfo, setPageInfo] = useState({ total: 0, totalPages: 0, pageSize: 25 });
+  const [data, setData] = useState({ eventos: [], total: 0, totalPages: 0, resumen: {}, usuarios: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState(null);
@@ -258,19 +78,19 @@ export default function AdminAudit() {
 
   useEffect(() => {
     let active = true;
-    fetchAuditEvents({ ...filters, page, pageSize: 25 })
-      .then((data) => {
+    fetchAuditEvents({ ...filters, page, pageSize: PAGE_SIZE })
+      .then((result) => {
         if (!active) return;
-        setEvents(data.eventos);
-        setFilterOptions(data.filtros);
-        setPageInfo({
-          total: data.total,
-          totalPages: data.totalPages,
-          pageSize: data.pageSize,
+        setData({
+          eventos: result.eventos || [],
+          total: result.total || 0,
+          totalPages: result.totalPages || 0,
+          resumen: result.resumen || {},
+          usuarios: result.filtros?.usuarios || [],
         });
       })
       .catch((requestError) => {
-        if (active) setError(requestError.response?.data?.message || requestError.message || 'No se pudo cargar la auditoría.');
+        if (active) setError(requestError.response?.data?.message || requestError.message || 'No se pudo cargar el historial.');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -278,41 +98,37 @@ export default function AdminAudit() {
     return () => {
       active = false;
     };
-  }, [filters, page, refreshKey]);
+  }, [filters, page]);
 
-  const updateDraft = (field) => (event) => {
-    setDraft((current) => ({ ...current, [field]: event.target.value }));
-  };
+  const days = useMemo(() => groupAuditEvents(data.eventos), [data.eventos]);
 
-  const submitFilters = (event) => {
-    event.preventDefault();
+  // Cualquier cambio de filtro vuelve a la primera página.
+  const applyFilters = (changes) => {
     setLoading(true);
     setError('');
     setPage(1);
-    setRefreshKey((current) => current + 1);
-    setFilters(Object.fromEntries(
-      Object.entries(draft).map(([key, value]) => [key, typeof value === 'string' ? value.trim() : value])
-    ));
+    setFilters((current) => ({ ...current, ...changes }));
   };
 
-  const clearFilters = () => {
-    setLoading(true);
-    setError('');
-    setDraft(INITIAL_FILTERS);
-    setFilters(INITIAL_FILTERS);
-    setPage(1);
-    setRefreshKey((current) => current + 1);
+  const choosePeriod = (id) => {
+    setPeriod(id);
+    if (id !== 'rango') applyFilters(periodRange(id));
   };
 
-  const changePage = (nextPage) => {
+  const clearAll = () => {
+    setPeriod('7dias');
+    setSearchDraft('');
+    applyFilters(INITIAL_FILTERS);
+  };
+
+  const changePage = (next) => {
     setLoading(true);
     setError('');
-    setPage(nextPage);
+    setPage(next);
   };
 
   const openDetail = async (id) => {
     setDetailLoading(true);
-    setSelected(null);
     try {
       setSelected(await fetchAuditEvent(id));
     } catch (requestError) {
@@ -322,208 +138,331 @@ export default function AdminAudit() {
     }
   };
 
+  const summaryActions = [
+    ...SUMMARY_ORDER,
+    ...Object.keys(data.resumen).filter((accion) => !SUMMARY_ORDER.includes(accion)),
+  ];
+  const hasActiveFilters = filters.usuarioId || filters.modulo || filters.accion || filters.entidad
+    || filters.registroId || filters.busqueda || !filters.ocultarAutomaticos || period !== '7dias';
+  const firstShown = data.total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  const lastShown = Math.min(page * PAGE_SIZE, data.total);
+
   return (
-    <div className="audit-page">
-      <header className="audit-header">
+    <div className="aud">
+      <header className="aud-head">
         <div>
-          <h2>Auditoría del módulo de Costos</h2>
-          <p>Consulta quién realizó cada operación, cuándo y qué información cambió. La zona horaria no se almacena en la base de datos.</p>
+          <h2>Historial de cambios</h2>
+          <p>Aquí ves quién hizo cada cambio en el sistema y cuándo. Las horas están en hora de Colombia.</p>
         </div>
-        <span className="audit-total">{pageInfo.total.toLocaleString('es-CO')} eventos</span>
       </header>
 
-      <form className="audit-filters" onSubmit={submitFilters}>
+      {/* Periodo */}
+      <div className="aud-periods" role="group" aria-label="Periodo">
+        {PERIODS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={`aud-chip${period === item.id ? ' is-active' : ''}`}
+            aria-pressed={period === item.id}
+            onClick={() => choosePeriod(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
+        {period === 'rango' ? (
+          <div className="aud-range">
+            <label>
+              Desde
+              <input
+                type="date"
+                value={filters.fechaDesde}
+                max={filters.fechaHasta || undefined}
+                onChange={(e) => applyFilters({ fechaDesde: e.target.value })}
+              />
+            </label>
+            <label>
+              Hasta
+              <input
+                type="date"
+                value={filters.fechaHasta}
+                min={filters.fechaDesde || undefined}
+                onChange={(e) => applyFilters({ fechaHasta: e.target.value })}
+              />
+            </label>
+          </div>
+        ) : null}
+      </div>
+
+      {/* Resumen por tipo de cambio: tocar una tarjeta filtra por ese tipo */}
+      <div className="aud-summary">
+        <div className="aud-summary__total">
+          <strong>{data.total.toLocaleString('es-CO')}</strong>
+          <span>{data.total === 1 ? 'cambio en el periodo' : 'cambios en el periodo'}</span>
+        </div>
+        {summaryActions.map((accion) => {
+          const info = actionInfo(accion);
+          const count = data.resumen[accion] || 0;
+          const active = filters.accion === accion;
+          return (
+            <button
+              key={accion}
+              type="button"
+              className={`aud-stat aud-tone-${info.tone}${active ? ' is-active' : ''}`}
+              aria-pressed={active}
+              title={active ? 'Quitar este filtro' : `Ver solo: ${info.label.toLowerCase()}`}
+              onClick={() => applyFilters({ accion: active ? '' : accion })}
+              disabled={!count && !active}
+            >
+              <span className="aud-stat__icon" aria-hidden="true">{info.icon}</span>
+              <span className="aud-stat__count">{count}</span>
+              <span className="aud-stat__label">{info.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Filtros principales */}
+      <div className="aud-filters">
         <label>
-          Desde
-          <input type="date" value={draft.fechaDesde} onChange={updateDraft('fechaDesde')} />
-        </label>
-        <label>
-          Hasta
-          <input type="date" value={draft.fechaHasta} onChange={updateDraft('fechaHasta')} />
-        </label>
-        <label>
-          Usuario
-          <select value={draft.usuarioId} onChange={updateDraft('usuarioId')}>
-            <option value="">Todos</option>
-            {filterOptions.usuarios.map((user) => (
+          Persona
+          <select value={filters.usuarioId} onChange={(e) => applyFilters({ usuarioId: e.target.value })}>
+            <option value="">Todas las personas</option>
+            {data.usuarios.map((user) => (
               <option key={user.id} value={user.id}>{user.nombre}</option>
             ))}
           </select>
         </label>
         <label>
-          Funcionalidad
-          <select value={draft.modulo} onChange={updateDraft('modulo')}>
-            <option value="">Todas</option>
-            {filterOptions.modulos.map((module) => (
-              <option key={module} value={module}>{MODULE_LABELS[module] || module}</option>
+          Área
+          <select value={filters.modulo} onChange={(e) => applyFilters({ modulo: e.target.value })}>
+            <option value="">Todas las áreas</option>
+            {Object.entries(AREA_LABELS).map(([value, text]) => (
+              <option key={value} value={value}>{text}</option>
             ))}
           </select>
         </label>
-        <label>
-          Operación
-          <select value={draft.accion} onChange={updateDraft('accion')}>
-            <option value="">Todas</option>
-            {filterOptions.acciones.map((action) => (
-              <option key={action} value={action}>{ACTION_LABELS[action] || action}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Entidad
-          <select value={draft.entidad} onChange={updateDraft('entidad')}>
-            <option value="">Todas</option>
-            {filterOptions.entidades.map((entity) => (
-              <option key={entity} value={entity}>{ENTITY_LABELS[entity] || entity}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          ID del registro
-          <input
-            type="number"
-            min="1"
-            value={draft.registroId}
-            onChange={updateDraft('registroId')}
-            placeholder="Ej. 42"
-          />
-        </label>
-        <label className="audit-search">
-          Buscar texto
-          <input
-            type="search"
-            maxLength="200"
-            value={draft.busqueda}
-            onChange={updateDraft('busqueda')}
-            placeholder="Nombre, descripción o dato relacionado"
-          />
-        </label>
-        <div className="audit-filter-actions">
-          <button type="submit" className="audit-button audit-button-primary">Aplicar filtros</button>
-          <button type="button" className="audit-button" onClick={clearFilters}>Limpiar</button>
-        </div>
-      </form>
-
-      {error && <div className="audit-error" role="alert">{error}</div>}
-
-      <div className="audit-table-wrap">
-        <table className="audit-table">
-          <thead>
-            <tr>
-              <th>Fecha y hora</th>
-              <th>Usuario</th>
-              <th>Funcionalidad</th>
-              <th>Operación</th>
-              <th>Registro afectado</th>
-              <th>Resultado / motivo</th>
-              <th aria-label="Detalle" />
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr><td colSpan="7" className="audit-empty">Cargando eventos…</td></tr>
-            ) : events.length === 0 ? (
-              <tr><td colSpan="7" className="audit-empty">No se encontraron eventos con esos filtros.</td></tr>
-            ) : events.map((event) => (
-              <tr key={event.id}>
-                <td>{formatDateTime(event.fecha)}</td>
-                <td>
-                  <strong>{event.usuario}</strong>
-                  <small>{event.usuarioId ? `ID ${event.usuarioId}` : 'Sin usuario asociado'}</small>
-                </td>
-                <td>{MODULE_LABELS[event.modulo] || event.modulo}</td>
-                <td>
-                  <span className={`audit-action audit-action-${event.accion.toLowerCase()}`}>
-                    {ACTION_LABELS[event.accion] || event.accion}
-                  </span>
-                </td>
-                <td>
-                  <strong>{ENTITY_LABELS[event.entidad] || event.entidad}</strong>
-                  {event.cultivo && <small>Cultivo: {event.cultivo}</small>}
-                  <small>{event.registroId ? `Registro #${event.registroId}` : 'Sin identificador único'}</small>
-                </td>
-                <td className="audit-summary">{event.descripcion || 'Operación registrada correctamente.'}</td>
-                <td>
-                  <button type="button" className="audit-link" onClick={() => openDetail(event.id)}>
-                    Ver detalle
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <form
+          className="aud-search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            applyFilters({ busqueda: searchDraft.trim() });
+          }}
+        >
+          <label>
+            Buscar
+            <input
+              type="search"
+              maxLength="200"
+              value={searchDraft}
+              onChange={(e) => setSearchDraft(e.target.value)}
+              placeholder="Nombre, motivo o dato…"
+            />
+          </label>
+          <button type="submit" className="aud-btn aud-btn--primary">Buscar</button>
+        </form>
+        {hasActiveFilters ? (
+          <button type="button" className="aud-btn aud-btn--ghost" onClick={clearAll}>Quitar filtros</button>
+        ) : null}
       </div>
 
-      <footer className="audit-pagination">
-        <span>
-          {pageInfo.total === 0 ? 'Sin resultados' : `Página ${page} de ${pageInfo.totalPages}`}
-        </span>
-        <div>
-          <button
-            type="button"
-            className="audit-button"
-            disabled={page <= 1 || loading}
-            onClick={() => changePage(page - 1)}
-          >
-            Anterior
-          </button>
-          <button
-            type="button"
-            className="audit-button"
-            disabled={page >= pageInfo.totalPages || loading}
-            onClick={() => changePage(page + 1)}
-          >
-            Siguiente
-          </button>
+      <details className="aud-more">
+        <summary>Más opciones de búsqueda</summary>
+        <div className="aud-more__body">
+          <label>
+            Tipo de registro
+            <select value={filters.entidad} onChange={(e) => applyFilters({ entidad: e.target.value })}>
+              <option value="">Todos</option>
+              {ENTITY_OPTIONS.map(([value, text]) => (
+                <option key={value} value={value}>{text}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Número de registro
+            <input
+              type="number"
+              min="1"
+              value={filters.registroId}
+              onChange={(e) => applyFilters({ registroId: e.target.value })}
+              placeholder="Ej. 42"
+            />
+          </label>
+          <label className="aud-check">
+            <input
+              type="checkbox"
+              checked={!filters.ocultarAutomaticos}
+              onChange={(e) => applyFilters({ ocultarAutomaticos: !e.target.checked })}
+            />
+            Mostrar también los movimientos automáticos del sistema
+          </label>
         </div>
-      </footer>
+      </details>
 
-      {detailLoading && <div className="audit-detail-loading" role="status">Cargando detalle del evento…</div>}
-      {selected && (
-        <div className="audit-modal-backdrop" role="presentation">
-          <section className="audit-detail" role="dialog" aria-modal="true" aria-labelledby="audit-detail-title">
-            <ModalCloseButton onClose={() => setSelected(null)} />
-            <header>
-              <div>
-                <span className="audit-detail-kicker">Evento #{selected.id}</span>
-                <h3 id="audit-detail-title">{ACTION_LABELS[selected.accion] || selected.accion}</h3>
-              </div>
-            </header>
-            <dl className="audit-detail-meta">
-              <div><dt>Realizado por</dt><dd>{selected.usuario}{selected.usuarioId ? ` (ID ${selected.usuarioId})` : ''}</dd></div>
-              <div><dt>Fecha y hora</dt><dd>{formatDateTime(selected.fecha)}</dd></div>
-              <div><dt>Funcionalidad</dt><dd>{MODULE_LABELS[selected.modulo] || selected.modulo}</dd></div>
-              <div><dt>Registro afectado</dt><dd>{ENTITY_LABELS[selected.entidad] || selected.entidad}{selected.registroId ? ` #${selected.registroId}` : ''}</dd></div>
-              {selected.cultivo && <div><dt>Cultivo afectado</dt><dd>{selected.cultivo}</dd></div>}
-              {selected.ipUsuario && <div><dt>Origen de la solicitud</dt><dd>{selected.ipUsuario}</dd></div>}
-            </dl>
-            <div className="audit-detail-reason">
-              <strong>Motivo o contexto</strong>
-              <p>{selected.descripcion || 'No se registró un motivo adicional para esta operación.'}</p>
-            </div>
-            {selected.accion === 'CAMBIO_CREDENCIAL' && (
-              <p className="audit-sensitive-note">Se detectó un cambio en un dato sensible. Su valor no se almacena en la auditoría.</p>
-            )}
-            <div className="audit-changes-wrap">
-              <h4>Valores del registro</h4>
-              <table className="audit-changes">
-                <thead><tr><th>Campo</th><th>Valor anterior</th><th>Valor nuevo</th></tr></thead>
+      {error ? <div className="aud-error" role="alert">{error}</div> : null}
+
+      {/* Historial */}
+      <div className="aud-timeline" aria-busy={loading}>
+        {loading ? (
+          <div className="aud-empty">Cargando historial…</div>
+        ) : days.length === 0 ? (
+          <div className="aud-empty">
+            <span aria-hidden="true">🗂️</span>
+            <p>No hay cambios con estos filtros.</p>
+            {hasActiveFilters ? <button type="button" className="aud-btn" onClick={clearAll}>Quitar filtros</button> : null}
+          </div>
+        ) : days.map((day) => (
+          <section key={day.key} className="aud-day">
+            <h3 className="aud-day__title">{day.heading}</h3>
+            <ol className="aud-list">
+              {day.groups.map(({ main, related }) => {
+                const info = actionInfo(main.accion);
+                const extra = referenceExtra(main);
+                return (
+                  <li key={main.id} className="aud-item">
+                    <span className={`aud-item__icon aud-tone-${info.tone}`} aria-hidden="true">{info.icon}</span>
+                    <div className="aud-item__body">
+                      <p className="aud-item__text"><Sentence event={main} /></p>
+                      <div className="aud-item__meta">
+                        <span className="aud-time">{formatAuditTime(main.fecha)}</span>
+                        <span className={`aud-tag aud-tone-${info.tone}`}>{info.short}</span>
+                        {AREA_LABELS[main.modulo] ? <span className="aud-tag">{AREA_LABELS[main.modulo]}</span> : null}
+                        {extra ? <span className="aud-extra">{extra}</span> : null}
+                      </div>
+                      {main.descripcion ? (
+                        <p className="aud-item__reason"><span>Motivo:</span> {main.descripcion}</p>
+                      ) : null}
+                      {related.length ? (
+                        <details className="aud-related">
+                          <summary>
+                            {related.length === 1 ? 'Incluye 1 cambio relacionado' : `Incluye ${related.length} cambios relacionados`}
+                          </summary>
+                          <ul>
+                            {related.map((event) => (
+                              <li key={event.id}>
+                                <span aria-hidden="true">{actionInfo(event.accion).icon}</span>{' '}
+                                {describeAuditAction(event)}
+                                {referenceExtra(event) ? <span className="aud-extra"> · {referenceExtra(event)}</span> : null}
+                                <button type="button" className="aud-link" onClick={() => openDetail(event.id)}>Ver</button>
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      ) : null}
+                    </div>
+                    <button type="button" className="aud-btn aud-item__open" onClick={() => openDetail(main.id)}>
+                      Ver detalle
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        ))}
+      </div>
+
+      {data.total > 0 ? (
+        <footer className="aud-pagination">
+          <span>Mostrando {firstShown}–{lastShown} de {data.total.toLocaleString('es-CO')}</span>
+          <div>
+            <button type="button" className="aud-btn" disabled={page <= 1 || loading} onClick={() => changePage(page - 1)}>
+              ← Más recientes
+            </button>
+            <button
+              type="button"
+              className="aud-btn"
+              disabled={page >= data.totalPages || loading}
+              onClick={() => changePage(page + 1)}
+            >
+              Más antiguos →
+            </button>
+          </div>
+        </footer>
+      ) : null}
+
+      {detailLoading ? <div className="aud-toast" role="status">Cargando detalle…</div> : null}
+      {selected ? <AuditDetail event={selected} onClose={() => setSelected(null)} /> : null}
+    </div>
+  );
+}
+
+function AuditDetail({ event, onClose }) {
+  const info = actionInfo(event.accion);
+  const rows = changeRows(event);
+  const isCreation = event.accion === 'CREACION';
+  const isDeletion = event.accion === 'ELIMINACION_FISICA';
+  const extra = referenceExtra(event);
+
+  return (
+    <div className="aud-backdrop" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <section className="aud-modal" role="dialog" aria-modal="true" aria-labelledby="aud-modal-title">
+        <ModalCloseButton onClose={onClose} />
+        <header className="aud-modal__head">
+          <span className={`aud-item__icon aud-tone-${info.tone}`} aria-hidden="true">{info.icon}</span>
+          <h3 id="aud-modal-title"><Sentence event={event} /></h3>
+        </header>
+
+        <dl className="aud-facts">
+          <div><dt>Cuándo</dt><dd>{formatAuditDateTime(event.fecha)} <small>(hora de Colombia)</small></dd></div>
+          <div><dt>Quién</dt><dd>{event.usuario}</dd></div>
+          <div><dt>Tipo de cambio</dt><dd>{ACTION_INFO[event.accion]?.short || event.accion}</dd></div>
+          {AREA_LABELS[event.modulo] ? <div><dt>Área</dt><dd>{AREA_LABELS[event.modulo]}</dd></div> : null}
+          {event.cultivo ? <div><dt>Cultivo</dt><dd>{event.cultivo}</dd></div> : null}
+          {extra ? <div><dt>Valor</dt><dd>{extra}</dd></div> : null}
+        </dl>
+
+        {event.descripcion ? (
+          <div className="aud-reason">
+            <strong>Motivo</strong>
+            <p>{event.descripcion}</p>
+          </div>
+        ) : null}
+
+        <div className="aud-changes">
+          <h4>{isCreation ? 'Datos registrados' : isDeletion ? 'Datos que tenía' : 'Qué cambió'}</h4>
+          {rows.length === 0 ? (
+            <p className="aud-muted">
+              {event.accion === 'CAMBIO_CREDENCIAL'
+                ? 'Por seguridad, las contraseñas y datos de acceso no se guardan en el historial.'
+                : 'Este cambio no tiene datos para mostrar.'}
+            </p>
+          ) : (
+            <div className="aud-table-wrap">
+              <table className="aud-table">
+                <thead>
+                  <tr>
+                    <th>Dato</th>
+                    {isCreation ? <th>Valor</th> : isDeletion ? <th>Valor</th> : (<><th>Antes</th><th>Después</th></>)}
+                  </tr>
+                </thead>
                 <tbody>
-                  {getChangedFields(selected).map((field) => (
-                    <tr key={field}>
-                      <th>{getFieldLabel(field)}</th>
-                      <td>{getValueLabel(field, selected.valoresAnteriores?.[field], selected.relacionados)}</td>
-                      <td>{getValueLabel(field, selected.valoresNuevos?.[field], selected.relacionados)}</td>
+                  {rows.map((row) => (
+                    <tr key={row.field}>
+                      <th scope="row">{row.label}</th>
+                      {isCreation ? <td>{row.despues}</td> : isDeletion ? <td>{row.antes}</td> : (
+                        <>
+                          <td className="aud-before">{row.antes}</td>
+                          <td className="aud-after">{row.despues}</td>
+                        </>
+                      )}
                     </tr>
                   ))}
-                  {getChangedFields(selected).length === 0 && (
-                    <tr><td colSpan="3" className="audit-empty">Este evento no tiene valores de fila para mostrar.</td></tr>
-                  )}
                 </tbody>
               </table>
             </div>
-          </section>
+          )}
         </div>
-      )}
+
+        <details className="aud-tech">
+          <summary>Información técnica (para soporte)</summary>
+          <dl>
+            <div><dt>Evento</dt><dd>#{event.id}</dd></div>
+            <div><dt>Tabla</dt><dd>{event.entidad}</dd></div>
+            {event.registroId ? <div><dt>Registro</dt><dd>#{event.registroId}</dd></div> : null}
+            {event.ipUsuario ? <div><dt>Origen (IP)</dt><dd>{event.ipUsuario}</dd></div> : null}
+            <div><dt>Fecha guardada (UTC)</dt><dd>{event.fecha}</dd></div>
+          </dl>
+        </details>
+      </section>
     </div>
   );
 }
