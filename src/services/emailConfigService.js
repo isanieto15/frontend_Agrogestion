@@ -20,6 +20,8 @@ export async function saveAdminEmailConfig(config) {
     return {
       success: false,
       message: error.response?.data?.message || 'No se pudo guardar la configuración de correo.',
+      // Con 422 la configuración sí se guardó; se devuelve su estado actualizado.
+      data: error.response?.data?.data,
     };
   }
 }

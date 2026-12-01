@@ -691,6 +691,119 @@ html.dark-mode .config-card h3 {
     gap: 14px;
 }
 
+/* Selector de proveedor (Brevo / Gmail SMTP) */
+.email-config__providers {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+.email-config__providers legend {
+    padding: 0;
+    margin-bottom: 8px;
+    font-weight: 600;
+    font-size: 0.92em;
+    color: var(--text-dark);
+}
+
+.email-config__provider {
+    position: relative;
+    display: grid;
+    gap: 4px;
+    padding: 14px 16px 14px 44px;
+    border: 1.5px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--bg-white);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.email-config__provider:hover {
+    border-color: var(--primary-light);
+}
+
+.email-config__provider.is-selected {
+    border-color: var(--primary-color);
+    background: var(--selected-surface);
+}
+
+.email-config__provider input {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--primary-color);
+}
+
+.email-config__provider:focus-within {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+.email-config__provider-title {
+    font-weight: 600;
+    color: var(--text-dark);
+}
+
+.email-config__provider-title em {
+    margin-left: 6px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--primary-color);
+    color: #fff;
+    font-size: 0.72em;
+    font-style: normal;
+    font-weight: 600;
+    vertical-align: 2px;
+}
+
+.email-config__provider small {
+    color: var(--text-light);
+    font-size: 0.85em;
+    line-height: 1.4;
+}
+
+.email-config__help code {
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.06);
+    font-size: 0.92em;
+}
+
+.email-config__help a {
+    color: var(--primary-color);
+    font-weight: 600;
+}
+
+html.dark-mode .email-config__provider {
+    background: #17251f;
+    border-color: rgba(255, 255, 255, 0.14);
+}
+
+html.dark-mode .email-config__provider.is-selected {
+    border-color: #7dffb0;
+    background: rgba(125, 255, 176, 0.08);
+}
+
+html.dark-mode .email-config__provider-title em {
+    background: #7dffb0;
+    color: #0f2418;
+}
+
+html.dark-mode .email-config__help code {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+html.dark-mode .email-config__help a {
+    color: #7dffb0;
+}
+
 .email-config__fields--advanced {
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     margin-top: 14px;

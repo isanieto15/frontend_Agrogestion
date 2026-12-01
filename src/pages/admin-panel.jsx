@@ -397,6 +397,7 @@ export default function AdminPanel() {
   const [emailRecoveryAvailable, setEmailRecoveryAvailable] = useState(null)
   const [emailConfigDetails, setEmailConfigDetails] = useState(null)
   const [emailConfigForm, setEmailConfigForm] = useState({
+    proveedor: 'brevo',
     remitente: '',
     host: 'smtp.gmail.com',
     puerto: '465',
@@ -3147,8 +3148,9 @@ export default function AdminPanel() {
     setEmailConfigDetails(result.data)
     setEmailConfigForm((previous) => ({
       ...previous,
+      proveedor: result.data.proveedor || 'brevo',
       remitente: result.data.remitente || '',
-      host: result.data.host || 'smtp.gmail.com',
+      host: result.data.proveedor === 'brevo' ? 'smtp.gmail.com' : (result.data.host || 'smtp.gmail.com'),
       puerto: String(result.data.puerto || 465),
       secure: result.data.secure !== false,
       password: '',
@@ -3179,6 +3181,12 @@ export default function AdminPanel() {
     if (!result.success) {
       setEmailConfigNotice(result.message || 'No se pudo guardar la configuración.')
       setEmailConfigNoticeIsError(true)
+      if (result.data) {
+        // Se guardó pero no se verificó: se muestra el estado real y se limpia la clave escrita.
+        setEmailConfigDetails(result.data)
+        setEmailConfigForm((previous) => ({ ...previous, password: '' }))
+        await refreshEmailRecoveryAvailability()
+      }
       return
     }
 
@@ -4906,7 +4914,7 @@ export default function AdminPanel() {
                       ? { tone: 'ok', label: 'Activo', detail: 'Usando el respaldo de variables de entorno.' }
                       : emailConfigDetails?.ultimo_error
                         ? { tone: 'error', label: 'Con error', detail: emailConfigDetails.ultimo_error }
-                        : { tone: 'pending', label: 'Inactivo', detail: 'Guarda los datos y envía un correo de prueba para activarlo.' }
+                        : { tone: 'pending', label: 'Inactivo', detail: 'Guarda los datos: se verifican y, si son correctos, se activa.' }
                   return (
                     <header className="email-config__header">
                       <div className="email-config__icon" aria-hidden="true">✉️</div>
@@ -4945,94 +4953,121 @@ export default function AdminPanel() {
                 ) : null}
 
                 <form className="email-config__form" onSubmit={handleSaveEmailConfig}>
-                  <div className="email-config__fields">
-                    <label className="email-config__field">
-                      <span>Correo remitente</span>
-                      <input
-                        type="email"
-                        autoComplete="email"
-                        placeholder="ejemplo@gmail.com"
-                        value={emailConfigForm.remitente}
-                        onChange={(event) => setEmailConfigForm((previous) => ({
-                          ...previous,
-                          remitente: event.target.value,
-                        }))}
-                        required
-                      />
-                    </label>
-                    <label className="email-config__field">
-                      <span>Contraseña de aplicación</span>
-                      <input
-                        type="password"
-                        autoComplete="new-password"
-                        value={emailConfigForm.password}
-                        onChange={(event) => setEmailConfigForm((previous) => ({
-                          ...previous,
-                          password: event.target.value,
-                        }))}
-                        placeholder={emailConfigDetails?.tieneClave ? 'Deja vacío para conservarla' : '16 caracteres de Google'}
-                      />
-                    </label>
-                  </div>
+                  {(() => {
+                    const isBrevo = emailConfigForm.proveedor === 'brevo'
+                    const savedSameProvider = emailConfigDetails?.tieneClave && emailConfigDetails?.proveedor === emailConfigForm.proveedor
+                    const setField = (field) => (event) => setEmailConfigForm((previous) => ({ ...previous, [field]: event.target.value }))
+                    return (
+                      <>
+                        <fieldset className="email-config__providers">
+                          <legend>¿Cómo se enviarán los correos?</legend>
+                          <label className={`email-config__provider${isBrevo ? ' is-selected' : ''}`}>
+                            <input
+                              type="radio"
+                              name="email-proveedor"
+                              value="brevo"
+                              checked={isBrevo}
+                              onChange={() => setEmailConfigForm((previous) => ({ ...previous, proveedor: 'brevo', password: '' }))}
+                            />
+                            <span className="email-config__provider-title">Brevo <em>Recomendado</em></span>
+                            <small>Funciona en Render gratuito. Gratis hasta 300 correos al día. Envía desde tu Gmail verificado.</small>
+                          </label>
+                          <label className={`email-config__provider${!isBrevo ? ' is-selected' : ''}`}>
+                            <input
+                              type="radio"
+                              name="email-proveedor"
+                              value="smtp"
+                              checked={!isBrevo}
+                              onChange={() => setEmailConfigForm((previous) => ({ ...previous, proveedor: 'smtp', password: '' }))}
+                            />
+                            <span className="email-config__provider-title">Gmail (SMTP)</span>
+                            <small>Solo si el backend está en un plan pago o en tu computador: Render gratuito bloquea SMTP.</small>
+                          </label>
+                        </fieldset>
 
-                  <div className="email-config__help">
-                    <strong>¿Cómo obtengo la contraseña de aplicación de Gmail?</strong>
-                    <ol>
-                      <li>Activa la verificación en dos pasos en tu cuenta de Google.</li>
-                      <li>Entra a <em>Contraseñas de aplicaciones</em> y genera una nueva.</li>
-                      <li>Copia los 16 caracteres aquí (con o sin espacios). No uses tu contraseña normal de Gmail.</li>
-                    </ol>
-                  </div>
+                        <div className="email-config__fields">
+                          <label className="email-config__field">
+                            <span>Correo remitente</span>
+                            <input
+                              type="email"
+                              autoComplete="email"
+                              placeholder="ejemplo@gmail.com"
+                              value={emailConfigForm.remitente}
+                              onChange={setField('remitente')}
+                              required
+                            />
+                          </label>
+                          <label className="email-config__field">
+                            <span>{isBrevo ? 'Clave API de Brevo' : 'Contraseña de aplicación'}</span>
+                            <input
+                              type="password"
+                              autoComplete="new-password"
+                              value={emailConfigForm.password}
+                              onChange={setField('password')}
+                              placeholder={savedSameProvider
+                                ? 'Deja vacío para conservarla'
+                                : isBrevo ? 'xkeysib-…' : '16 caracteres de Google'}
+                            />
+                          </label>
+                        </div>
 
-                  <details className="email-config__advanced">
-                    <summary>Configuración avanzada</summary>
-                    <div className="email-config__fields email-config__fields--advanced">
-                      <label className="email-config__field">
-                        <span>Host SMTP</span>
-                        <input
-                          type="text"
-                          value={emailConfigForm.host}
-                          onChange={(event) => setEmailConfigForm((previous) => ({
-                            ...previous,
-                            host: event.target.value,
-                          }))}
-                          required
-                        />
-                      </label>
-                      <label className="email-config__field">
-                        <span>Puerto SMTP</span>
-                        <input
-                          type="number"
-                          min="1"
-                          max="65535"
-                          value={emailConfigForm.puerto}
-                          onChange={(event) => setEmailConfigForm((previous) => ({
-                            ...previous,
-                            puerto: event.target.value,
-                          }))}
-                          required
-                        />
-                      </label>
-                    </div>
-                    <div className="email-config__secure">
-                      <div>
-                        <strong>Conexión segura</strong>
-                        <small>TLS implícito; normalmente con el puerto 465.</small>
-                      </div>
-                      <label className="toggle-switch">
-                        <input
-                          type="checkbox"
-                          aria-label="Conexión segura"
-                          checked={emailConfigForm.secure}
-                          onChange={(event) => setEmailConfigForm((previous) => ({
-                            ...previous,
-                            secure: event.target.checked,
-                          }))}
-                        />
-                        <span className="slider"></span>
-                      </label>
-                    </div>
-                  </details>
+                        {isBrevo ? (
+                          <div className="email-config__help">
+                            <strong>¿Cómo configuro Brevo? (una sola vez, unos 5 minutos)</strong>
+                            <ol>
+                              <li>Crea una cuenta gratis en <a href="https://www.brevo.com" target="_blank" rel="noreferrer">brevo.com</a>.</li>
+                              <li>En <em>Remitentes, dominios e IPs → Remitentes</em>, agrega el correo remitente y confírmalo con el enlace que te llega.</li>
+                              <li>En <em>SMTP y API → Claves API</em>, genera una clave (empieza por <code>xkeysib-</code>) y pégala aquí.</li>
+                              <li>Si al guardar aparece un aviso de IP bloqueada: en <em>Seguridad → IPs autorizadas</em>, desactiva el bloqueo.</li>
+                            </ol>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="email-config__help">
+                              <strong>¿Cómo obtengo la contraseña de aplicación de Gmail?</strong>
+                              <ol>
+                                <li>Activa la verificación en dos pasos en tu cuenta de Google.</li>
+                                <li>Entra a <em>Contraseñas de aplicaciones</em> y genera una nueva.</li>
+                                <li>Copia los 16 caracteres aquí (con o sin espacios). No uses tu contraseña normal de Gmail.</li>
+                              </ol>
+                            </div>
+
+                            <details className="email-config__advanced">
+                              <summary>Configuración avanzada</summary>
+                              <div className="email-config__fields email-config__fields--advanced">
+                                <label className="email-config__field">
+                                  <span>Host SMTP</span>
+                                  <input type="text" value={emailConfigForm.host} onChange={setField('host')} required />
+                                </label>
+                                <label className="email-config__field">
+                                  <span>Puerto SMTP</span>
+                                  <input type="number" min="1" max="65535" value={emailConfigForm.puerto} onChange={setField('puerto')} required />
+                                </label>
+                              </div>
+                              <div className="email-config__secure">
+                                <div>
+                                  <strong>Conexión segura</strong>
+                                  <small>TLS implícito; normalmente con el puerto 465.</small>
+                                </div>
+                                <label className="toggle-switch">
+                                  <input
+                                    type="checkbox"
+                                    aria-label="Conexión segura"
+                                    checked={emailConfigForm.secure}
+                                    onChange={(event) => setEmailConfigForm((previous) => ({
+                                      ...previous,
+                                      secure: event.target.checked,
+                                    }))}
+                                  />
+                                  <span className="slider"></span>
+                                </label>
+                              </div>
+                            </details>
+                          </>
+                        )}
+                      </>
+                    )
+                  })()}
 
                   <div className="email-config__actions">
                     <button
@@ -5040,13 +5075,13 @@ export default function AdminPanel() {
                       className="btn-add btn-primary"
                       disabled={isSavingEmailConfig || !emailConfigDetails?.storageAvailable}
                     >
-                      {isSavingEmailConfig ? 'Guardando...' : 'Guardar'}
+                      {isSavingEmailConfig ? 'Guardando y verificando…' : 'Guardar y verificar'}
                     </button>
                     <button
                       type="button"
                       className="email-config__button-secondary"
                       onClick={handleTestEmailConfig}
-                      disabled={isTestingEmailConfig || !emailConfigDetails?.storageAvailable || !emailConfigDetails?.tieneClave}
+                      disabled={isTestingEmailConfig || !emailConfigDetails?.storageAvailable || !emailConfigDetails?.tieneClave || emailConfigDetails?.fuente !== 'database'}
                     >
                       {isTestingEmailConfig ? 'Enviando...' : 'Enviar correo de prueba'}
                     </button>
