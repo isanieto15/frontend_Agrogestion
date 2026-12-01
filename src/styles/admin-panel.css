@@ -691,6 +691,153 @@ html.dark-mode .config-card h3 {
     gap: 14px;
 }
 
+/* Tarjeta simple de recuperación de contraseña (para usuarios no técnicos) */
+.email-simple {
+    display: grid;
+    gap: 16px;
+}
+
+.email-simple__header {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+}
+
+.email-simple__header h3 {
+    margin: 0 0 4px;
+}
+
+.email-simple__header p {
+    margin: 0;
+    color: var(--text-light);
+}
+
+.email-simple__status {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 16px 18px;
+    border-radius: 14px;
+    border: 1.5px solid var(--border-color);
+}
+
+.email-simple__status-icon {
+    font-size: 1.7em;
+    line-height: 1;
+}
+
+.email-simple__status strong {
+    display: block;
+    font-size: 1.15em;
+    margin-bottom: 4px;
+}
+
+.email-simple__status p {
+    margin: 0;
+    color: var(--text-dark);
+    line-height: 1.5;
+}
+
+.email-simple__status--ok {
+    border-color: rgba(39, 174, 96, 0.45);
+    background: rgba(39, 174, 96, 0.08);
+}
+
+.email-simple__status--ok strong {
+    color: #1f7a3a;
+}
+
+.email-simple__status--error {
+    border-color: rgba(192, 57, 43, 0.45);
+    background: rgba(192, 57, 43, 0.07);
+}
+
+.email-simple__status--error strong {
+    color: #a4262c;
+}
+
+.email-simple__status--pending {
+    border-color: rgba(243, 156, 18, 0.5);
+    background: rgba(243, 156, 18, 0.08);
+}
+
+.email-simple__status--pending strong {
+    color: #8a5a00;
+}
+
+.email-simple__from {
+    margin-top: 8px !important;
+    font-size: 0.9em;
+    color: var(--text-light) !important;
+}
+
+.email-simple__test {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.email-simple__test small {
+    color: var(--text-light);
+    font-size: 0.86em;
+}
+
+.email-config__technical {
+    margin-top: 22px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+}
+
+.email-config__technical > summary {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 12px 16px;
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--text-light);
+    list-style: none;
+}
+
+.email-config__technical > summary::-webkit-details-marker {
+    display: none;
+}
+
+.email-config__technical > summary::before {
+    content: '▸';
+    transition: transform 0.15s ease;
+}
+
+.email-config__technical[open] > summary::before {
+    transform: rotate(90deg);
+}
+
+.email-config__technical > summary small {
+    font-weight: 400;
+    font-size: 0.85em;
+}
+
+.email-config__technical-body {
+    display: grid;
+    gap: 14px;
+    padding: 4px 16px 18px;
+}
+
+.email-config__technical-intro {
+    margin: 0;
+    color: var(--text-light);
+    font-size: 0.9em;
+}
+
+html.dark-mode .email-simple__status--ok { background: rgba(111, 208, 140, 0.1); }
+html.dark-mode .email-simple__status--ok strong { color: #8be0a4; }
+html.dark-mode .email-simple__status--error { background: rgba(255, 138, 128, 0.1); }
+html.dark-mode .email-simple__status--error strong { color: #ffb4ad; }
+html.dark-mode .email-simple__status--pending { background: rgba(245, 185, 66, 0.1); }
+html.dark-mode .email-simple__status--pending strong { color: #f5b942; }
+html.dark-mode .email-config__technical { border-color: rgba(255, 255, 255, 0.14); }
+
 /* Selector de proveedor (Brevo / Gmail SMTP) */
 .email-config__providers {
     display: grid;

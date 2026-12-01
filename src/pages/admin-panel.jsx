@@ -4900,57 +4900,100 @@ export default function AdminPanel() {
             <div className="config-section email-config-section">
               <div className="email-config">
                 {(() => {
-                  const status = emailConfigDetails?.activo
-                    ? {
-                        tone: 'ok',
-                        label: 'Activo',
-                        detail: emailConfigDetails.fuente === 'environment'
-                          ? 'Configurado con variables de entorno.'
-                          : `Último envío correcto: ${emailConfigDetails.ultimo_envio_ok
-                            ? new Date(emailConfigDetails.ultimo_envio_ok).toLocaleString('es-CO')
-                            : 'sin fecha registrada'}.`,
-                      }
-                    : emailConfigDetails?.respaldoActivo
-                      ? { tone: 'ok', label: 'Activo', detail: 'Usando el respaldo de variables de entorno.' }
-                      : emailConfigDetails?.ultimo_error
-                        ? { tone: 'error', label: 'Con error', detail: emailConfigDetails.ultimo_error }
-                        : { tone: 'pending', label: 'Inactivo', detail: 'Guarda los datos: se verifican y, si son correctos, se activa.' }
+                  const estado = emailConfigDetails?.estado || 'none'
+                  const loading = emailConfigDetails === null && !emailConfigError
+                  const view = loading
+                    ? { icon: '⏳', tone: 'pending', title: 'Consultando…', text: 'Revisando el estado del correo de recuperación.' }
+                    : {
+                        ok: {
+                          icon: '✅',
+                          tone: 'ok',
+                          title: 'Funcionando',
+                          text: 'Si alguien olvida su contraseña, recibe un código en su correo de inicio de sesión para crear una nueva.',
+                        },
+                        error: {
+                          icon: '⚠️',
+                          tone: 'error',
+                          title: 'No está funcionando',
+                          text: 'Los códigos para recuperar la contraseña no se están enviando. Comunícate con soporte técnico.',
+                        },
+                        none: {
+                          icon: '⚠️',
+                          tone: 'pending',
+                          title: 'Sin configurar',
+                          text: 'Todavía no se pueden recuperar contraseñas por correo. Pide a soporte técnico que lo configure.',
+                        },
+                      }[estado] || { icon: '⚠️', tone: 'pending', title: 'Sin configurar', text: 'Pide a soporte técnico que lo configure.' }
                   return (
-                    <header className="email-config__header">
-                      <div className="email-config__icon" aria-hidden="true">✉️</div>
-                      <div className="email-config__heading">
-                        <h3>Correo de recuperación</h3>
-                        <p>
-                          Cuenta desde la que se envían los códigos de “Olvidé mi contraseña”.
-                          Cada código llega al correo del usuario que lo solicita.
+                    <section className="email-simple" aria-labelledby="email-simple-title">
+                      <header className="email-simple__header">
+                        <div className="email-config__icon" aria-hidden="true">✉️</div>
+                        <div>
+                          <h3 id="email-simple-title">Recuperación de contraseña</h3>
+                          <p>Permite que los usuarios recuperen el acceso con un código que les llega al correo.</p>
+                        </div>
+                      </header>
+
+                      <div className={`email-simple__status email-simple__status--${view.tone}`} role="status">
+                        <span className="email-simple__status-icon" aria-hidden="true">{view.icon}</span>
+                        <div>
+                          <strong>{view.title}</strong>
+                          <p>{view.text}</p>
+                          {estado === 'ok' && emailConfigDetails?.remitenteActivo ? (
+                            <p className="email-simple__from">
+                              Los correos se envían desde <strong>{emailConfigDetails.remitenteActivo}</strong>
+                            </p>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      {emailConfigNotice ? (
+                        <p
+                          className={`email-config__message ${emailConfigNoticeIsError ? 'email-config__message--error' : 'email-config__message--success'}`}
+                          role="status"
+                        >
+                          {emailConfigNotice}
                         </p>
-                      </div>
-                      <div className="email-config__status" role="status">
-                        <span className={`email-config__badge email-config__badge--${status.tone}`}>
-                          {status.label}
-                        </span>
-                        <small>{status.detail}</small>
-                      </div>
-                    </header>
+                      ) : null}
+
+                      {estado === 'ok' ? (
+                        <div className="email-simple__test">
+                          <button
+                            type="button"
+                            className="btn-add btn-primary"
+                            onClick={handleTestEmailConfig}
+                            disabled={isTestingEmailConfig}
+                          >
+                            {isTestingEmailConfig ? 'Enviando…' : 'Enviarme un correo de prueba'}
+                          </button>
+                          <small>
+                            Llegará a {session?.email || 'tu correo'}. Si no lo ves en unos minutos, revisa la carpeta de spam.
+                          </small>
+                        </div>
+                      ) : null}
+                    </section>
                   )
                 })()}
 
-                {emailConfigDetails?.respaldoActivo && emailConfigDetails?.ultimo_error ? (
-                  <p className="email-config__message email-config__message--error" role="status">
-                    La configuración guardada tiene un error: {emailConfigDetails.ultimo_error}
-                  </p>
-                ) : null}
-                {emailConfigError ? (
-                  <p className="email-config__message email-config__message--error" role="alert">{emailConfigError}</p>
-                ) : null}
-                {emailConfigNotice ? (
-                  <p
-                    className={`email-config__message ${emailConfigNoticeIsError ? 'email-config__message--error' : 'email-config__message--success'}`}
-                    role="status"
-                  >
-                    {emailConfigNotice}
-                  </p>
-                ) : null}
+                <details className="email-config__technical">
+                  <summary>
+                    <span>Configuración técnica</span>
+                    <small>Solo para soporte técnico</small>
+                  </summary>
+                  <div className="email-config__technical-body">
+                    <p className="email-config__technical-intro">
+                      {emailConfigDetails?.fuenteActiva === 'environment'
+                        ? 'Ahora mismo el correo usa la configuración del servidor (variables de Render). Lo que guardes aquí tendrá prioridad si se verifica correctamente.'
+                        : 'Cuenta desde la que se envían los códigos de “Olvidé mi contraseña”. Al guardar se verifican los datos y, si son correctos, se activa.'}
+                    </p>
+                    {emailConfigDetails?.fuente === 'database' && emailConfigDetails?.ultimo_error ? (
+                      <p className="email-config__message email-config__message--error" role="status">
+                        Último error de la configuración guardada: {emailConfigDetails.ultimo_error}
+                      </p>
+                    ) : null}
+                    {emailConfigError ? (
+                      <p className="email-config__message email-config__message--error" role="alert">{emailConfigError}</p>
+                    ) : null}
 
                 <form className="email-config__form" onSubmit={handleSaveEmailConfig}>
                   {(() => {
@@ -5077,20 +5120,10 @@ export default function AdminPanel() {
                     >
                       {isSavingEmailConfig ? 'Guardando y verificando…' : 'Guardar y verificar'}
                     </button>
-                    <button
-                      type="button"
-                      className="email-config__button-secondary"
-                      onClick={handleTestEmailConfig}
-                      disabled={isTestingEmailConfig || !emailConfigDetails?.storageAvailable || !emailConfigDetails?.tieneClave || emailConfigDetails?.fuente !== 'database'}
-                    >
-                      {isTestingEmailConfig ? 'Enviando...' : 'Enviar correo de prueba'}
-                    </button>
                   </div>
-                  <p className="email-config__note">
-                    La prueba se envía al correo de la cuenta con sesión iniciada
-                    {session?.email ? ` (${session.email})` : ''}. Si no la recibes, revisa la carpeta de spam.
-                  </p>
                 </form>
+                  </div>
+                </details>
               </div>
             </div>
           </section>
