@@ -22,14 +22,13 @@ import ReasonModal from '../components/ReasonModal'
 import { StateFilterMenu } from '../components/StateFilters'
 import AdminDashboard from '../components/AdminDashboard'
 import AdminRentabilidad from '../components/AdminRentabilidad'
-import { AdminReportTable } from './admin/AdminReportViews'
+import AdminReports from '../components/AdminReports.jsx'
 import '../styles/dashboard.css'
 import '../styles/admin-panel.css'
 import { fetchFincas, createFinca, updateFinca, deleteFinca, changeFincaState } from '../services/fincaService'
 import { registerInventoryConsumption } from '../services/costeoService.js'
 import { fetchDashboardForFinca } from '../services/dashboardService'
 import { fetchCultivosPorFinca, fetchTiposCultivo, fetchEstados, createCultivo, updateCultivo, deleteCultivo, fetchCultivoDetalle, fetchCategoriasCosto, fetchSubcategoriasPorCategoria, fetchEstadosPago, fetchUnidadesMedida, fetchTiposPrecio, fetchEtapaEnProcesoPorCultivo, fetchEtapasPorCultivo, validateCultivoForCost, createCosto, updateCosto, deleteCosto, fetchCostosPorFinca, fetchCosechasPorCultivo, createCosecha, updateCosecha, deleteCosecha, fetchAllEtapasCatalog, createEtapaForCultivo, updateEtapaForCultivo, deleteEtapaForCultivo, changeCostoState, changeCultivoState, changeEtapaState, changeCosechaState } from '../services/cultivoService'
-import * as reportService from '../services/reportService'
 import { filterCostsByCategoryId } from '../utils/costFilters'
 import {
   fetchAdminEmailConfig,
@@ -426,28 +425,10 @@ export default function AdminPanel() {
   const [elementosCultivo, setElementosCultivo] = useState({ open: false, rows: [], total: 0 })
   // Estado para mostrar información detallada de inventario en costos generales.
   const [elementosGenerales, setElementosGenerales] = useState({ open: false, rows: [], total: 0 })
-  // Controla si el panel de reportes está visible.
-  const [reportVisible, setReportVisible] = useState(false)
-  // Tipo de reporte seleccionado para generar contenido.
-  const [reportType, setReportType] = useState(null)
-  const [filtroFechaInicio, setFiltroFechaInicio] = useState('')
-  const [filtroFechaFin, setFiltroFechaFin] = useState('')
-  const [filtroCultivo, setFiltroCultivo] = useState('')
-  const [filtroTipoCultivo, setFiltroTipoCultivo] = useState('')
-  const [filtroEtapa, setFiltroEtapa] = useState('')
-  const [filtroCategoriaCosto, setFiltroCategoriaCosto] = useState('')
-  const [filtroSubcategoriaCosto, setFiltroSubcategoriaCosto] = useState('')
   const [filtroUsuario, setFiltroUsuario] = useState('')
   const [filtroEstadoCultivo, setFiltroEstadoCultivo] = useState('')
   const [searchCultivoTerm, setSearchCultivoTerm] = useState('')
-  const [filterOptions, setFilterOptions] = useState({ cultivos: [], usuarios: [], estados: [], categorias: [], subcategorias: [] })
   const [estadoOptions, setEstadoOptions] = useState([])
-  const [reportData, setReportData] = useState(null)
-  const [reportModel, setReportModel] = useState(null)
-  const [reportSource, setReportSource] = useState(null)
-  const [isLoadingReport, setIsLoadingReport] = useState(false)
-  const [isExportingReport, setIsExportingReport] = useState(false)
-  const [reportMessage, setReportMessage] = useState(null)
   // Variable para forzar recarga de fincas cuando se agrega una nueva.
   const [fincasRefresh, setFincasRefresh] = useState(0)
   // Controla la apertura del modal dinámico.
@@ -581,30 +562,6 @@ export default function AdminPanel() {
     window.addEventListener('agro:fincaChanged', handler)
     return () => window.removeEventListener('agro:fincaChanged', handler)
   }, [])
-
-  // Carga opciones dinámicas para filtros (cultivos, usuarios, estados, categorias)
-  useEffect(() => {
-    const loadFilters = async () => {
-      try {
-        const res = await reportService.fetchReportFilters(fincaId)
-        if (res && res.success) {
-          setFilterOptions({
-            cultivos: [],
-            usuarios: [],
-            estados: [],
-            categorias: [],
-            subcategorias: [],
-            ...res.data,
-          })
-        } else {
-          console.warn('No se pudieron cargar filtros de reportes', res)
-        }
-      } catch (err) {
-        console.error('Error cargando filtros:', err)
-      }
-    }
-    loadFilters()
-  }, [fincaId])
 
   useEffect(() => {
     const loadEstados = async () => {
@@ -1308,76 +1265,6 @@ export default function AdminPanel() {
   const handleBuscarFincas = () => {
     setSearchTerm('')
     fetchFincasList('')
-  }
-
-  const buildFiltersObject = (tipo) => ({
-    fincaId: fincaId ? Number(fincaId) : null,
-    cultivoId: filtroCultivo ? Number(filtroCultivo) : null,
-    tipoCultivoId: filtroTipoCultivo ? Number(filtroTipoCultivo) : null,
-    etapaId: filtroEtapa ? Number(filtroEtapa) : null,
-    categoriaId: tipo !== 'produccion' && filtroCategoriaCosto ? Number(filtroCategoriaCosto) : null,
-    subcategoriaId: tipo !== 'produccion' && filtroSubcategoriaCosto ? Number(filtroSubcategoriaCosto) : null,
-    usuarioId: filtroUsuario ? Number(filtroUsuario) : null,
-    estadoId: filtroEstadoCultivo ? Number(filtroEstadoCultivo) : null,
-    fechaInicio: filtroFechaInicio || null,
-    fechaFin: filtroFechaFin || null,
-  })
-
-  const fetchReport = useCallback(async (tipo) => {
-    if (!tipo) return
-    setIsLoadingReport(true)
-    setReportMessage(null)
-    try {
-      const filters = buildFiltersObject(tipo)
-      let res = null
-      switch (tipo) {
-        case 'por-cultivo':
-          res = await reportService.fetchReportPorCultivo(filters)
-          break
-        case 'costos':
-          res = await reportService.fetchReportCostos(filters)
-          break
-        case 'produccion':
-          res = await reportService.fetchReportProduccion(filters)
-          break
-        case 'rentabilidad':
-          res = await reportService.fetchReportRentabilidad(filters)
-          break
-        case 'trabajador':
-          res = await reportService.fetchReportTrabajador(filters)
-          break
-        default:
-          res = await reportService.fetchReportQuery(tipo, filters)
-          break
-      }
-
-      if (!res || res.success === false) {
-        setReportData([])
-        setReportModel(null)
-        setReportSource(null)
-        setReportMessage(res?.error || 'Error ejecutando reporte')
-      } else {
-        setReportData(res.data || [])
-        setReportModel(res.model || null)
-        setReportSource(tipo === 'trabajador' ? (res.fuente || res.data?.[0]?.fuente || null) : null)
-        setReportMessage(res.message || null)
-      }
-    } catch (error) {
-      console.error('fetchReport error', error)
-      setReportData([])
-      setReportModel(null)
-      setReportSource(null)
-      setReportMessage('Error de conexión')
-    } finally {
-      setIsLoadingReport(false)
-    }
-  }, [buildFiltersObject, fincaId, filtroCategoriaCosto, filtroCultivo, filtroEstadoCultivo, filtroEtapa, filtroFechaFin, filtroFechaInicio, filtroSubcategoriaCosto, filtroTipoCultivo, filtroUsuario])
-
-  const openReport = async (tipo) => {
-    setReportType(tipo)
-    setReportVisible(true)
-    setReportSource(null)
-    await fetchReport(tipo)
   }
 
   const handleOpenFincaModal = (finca = null) => {
@@ -2279,9 +2166,6 @@ export default function AdminPanel() {
           // Recargar cultivos filtrados por estado actual y refrescar el dashboard.
           await fetchCultivosData(fincaId)
           setFincasRefresh((prev) => prev + 1)
-          if (reportVisible && reportType) {
-            await fetchReport(reportType)
-          }
           showNotification('Cultivo archivado correctamente', 'success')
         } catch (error) {
           console.error(error)
@@ -2454,9 +2338,6 @@ export default function AdminPanel() {
             : cultivosResponse?.data || []
 
           setCultivosData(cultivosArray)
-          if (reportVisible && reportType) {
-            await fetchReport(reportType)
-          }
         } catch (error) {
           console.error('Error guardando/actualizando cultivo:', error)
           const message = error?.response?.data?.message || error?.response?.data?.error || 'Error guardando el cultivo'
@@ -3256,24 +3137,6 @@ export default function AdminPanel() {
       ],
     },
   ]
-
-  // (openReport definido más abajo con carga de datos)
-
-  const exportReport = async (format) => {
-    if (!reportType || !fincaId) {
-      showNotification('Selecciona una finca y un tipo de reporte antes de exportar.', 'error')
-      return
-    }
-    setIsExportingReport(true)
-    try {
-      await reportService.exportReportFile(reportType, format, buildFiltersObject(reportType))
-      showNotification('Reporte generado y descargado correctamente.', 'success')
-    } catch (error) {
-      showNotification(error.message || 'No se pudo exportar el reporte.', 'error')
-    } finally {
-      setIsExportingReport(false)
-    }
-  }
 
   const dashboardFincaNombre = fincas.find((f) => String(f.id) === String(fincaId))?.nombre || ''
 
@@ -4371,215 +4234,16 @@ export default function AdminPanel() {
             ) : null}
           </section>
 
-          {/* Sección de reportes: filtros, selección de tipo y exportación. */}
+          {/* Sección de reportes: se monta al abrirla, así siempre muestra datos al día. */}
           <section id="reportes-section" className={`content-section ${activeSection === 'reportes' ? 'active' : ''}`}>
-            <div className="reportes-container">
-              <div className="reportes-header">
-                <h2>Módulo de Reportes</h2>
-                <p>Genera reportes completos y exportables del sistema</p>
-              </div>
-              <div className="filtros-section">
-                <h3>Filtros</h3>
-                <div className="filtros-grid">
-                  <div className="filtro-group">
-                    <label>Rango de Fechas</label>
-                    <input type="date" id="filtroFechaInicio" className="filtro-input" value={filtroFechaInicio} onChange={(e) => setFiltroFechaInicio(e.target.value)} />
-                    <input type="date" id="filtroFechaFin" className="filtro-input" value={filtroFechaFin} onChange={(e) => setFiltroFechaFin(e.target.value)} />
-                  </div>
-                  <div className="filtro-group">
-                    <label>Cultivo</label>
-                    <select id="filtroCultivo" className="filtro-select" value={filtroCultivo} onChange={(e) => setFiltroCultivo(e.target.value)}>
-                      <option value="">Todos los cultivos</option>
-                      {filterOptions.cultivos.map((cultivo) => (
-                        <option key={cultivo.id} value={cultivo.id}>
-                          {cultivo.nombre}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="filtro-group">
-                    <label>Tipo de cultivo</label>
-                    <select
-                      id="filtroTipoCultivo"
-                      className="filtro-select"
-                      value={filtroTipoCultivo}
-                      onChange={(e) => setFiltroTipoCultivo(e.target.value)}
-                    >
-                      <option value="">Todos los tipos</option>
-                      {(filterOptions.tiposCultivo || []).map((tipo) => (
-                        <option key={tipo.id} value={tipo.id}>{tipo.nombre}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="filtro-group">
-                    <label>Etapa</label>
-                    <select
-                      id="filtroEtapa"
-                      className="filtro-select"
-                      value={filtroEtapa}
-                      onChange={(e) => setFiltroEtapa(e.target.value)}
-                    >
-                      <option value="">Todas las etapas</option>
-                      {(filterOptions.etapas || []).map((etapa) => (
-                        <option key={etapa.id} value={etapa.id}>{etapa.nombre}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="filtro-group">
-                    <label>Categoría de Costo</label>
-                    <select id="filtroCategoriaCosto" className="filtro-select" value={filtroCategoriaCosto} disabled={reportType === 'produccion'} onChange={(e) => {
-                      setFiltroCategoriaCosto(e.target.value)
-                      setFiltroSubcategoriaCosto('')
-                    }}>
-                      <option value="">Todas las categorías</option>
-                      {filterOptions.categorias.map((categoria) => (
-                        <option key={categoria.id} value={categoria.id}>
-                          {categoria.nombre}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="filtro-group">
-                    <label>Subcategoría de Costo</label>
-                    <select
-                      id="filtroSubcategoriaCosto"
-                      className="filtro-select"
-                      value={filtroSubcategoriaCosto}
-                      disabled={!filtroCategoriaCosto || reportType === 'produccion'}
-                      onChange={(e) => setFiltroSubcategoriaCosto(e.target.value)}
-                    >
-                      <option value="">Todas las subcategorías</option>
-                      {filterOptions.subcategorias
-                        .filter((subcategoria) => String(subcategoria.categoriaId) === String(filtroCategoriaCosto))
-                        .map((subcategoria) => (
-                          <option key={subcategoria.id} value={subcategoria.id}>
-                            {subcategoria.nombre}
-                          </option>
-                        ))}
-                    </select>
-                  </div>
-                  <div className="filtro-group">
-                    <label>Usuario</label>
-                    <select id="filtroUsuario" className="filtro-select" value={filtroUsuario} onChange={(e) => setFiltroUsuario(e.target.value)}>
-                      <option value="">Todos los usuarios</option>
-                      {filterOptions.usuarios.map((usuario) => (
-                        <option key={usuario.id} value={usuario.id}>
-                          {usuario.nombre} {usuario.apellidos}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="filtro-group">
-                    <label>Estado del Cultivo</label>
-                    <select id="filtroEstadoCultivo" className="filtro-select" value={filtroEstadoCultivo} onChange={(e) => setFiltroEstadoCultivo(e.target.value)}>
-                      <option value="">Todos los estados</option>
-                      {filterOptions.estados.map((estado) => (
-                        <option key={estado.id} value={estado.id}>
-                          {estado.nombre}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="filtro-group">
-                    <button
-                      type="button"
-                      id="btnAplicarFiltros"
-                      className="btn-primary"
-                      onClick={async () => {
-                        if (!reportType) {
-                          showNotification('Selecciona primero un tipo de reporte', 'error')
-                          return
-                        }
-                        await fetchReport(reportType)
-                        showNotification('Filtros aplicados', 'info')
-                      }}
-                    >
-                      Aplicar Filtros
-                    </button>
-                    <button
-                      type="button"
-                      id="btnLimpiarFiltros"
-                      className="btn-secondary"
-                      onClick={() => {
-                        setFiltroFechaInicio('')
-                        setFiltroFechaFin('')
-                        setFiltroCultivo('')
-                        setFiltroTipoCultivo('')
-                        setFiltroEtapa('')
-                        setFiltroCategoriaCosto('')
-                        setFiltroSubcategoriaCosto('')
-                        setFiltroUsuario('')
-                        setFiltroEstadoCultivo('')
-                        setReportData(null)
-                        setReportModel(null)
-                        setReportSource(null)
-                        setReportMessage(null)
-                        showNotification('Filtros limpiados', 'info')
-                      }}
-                    >
-                      Limpiar
-                    </button>
-                  </div>
-                </div>
-              </div>
-              <div className="reportes-tipos">
-                <h3>Selecciona un tipo de reporte</h3>
-                <div className="reportes-botones">
-                  {[
-                    { tipo: 'por-cultivo', icon: '🌱', label: 'Reporte por Cultivo' },
-                    { tipo: 'costos', icon: '💸', label: 'Reporte de Costos' },
-                    { tipo: 'produccion', icon: '🌾', label: 'Reporte de Producción' },
-                    { tipo: 'rentabilidad', icon: '📈', label: 'Reporte de Rentabilidad' },
-                    { tipo: 'trabajador', icon: '👷', label: 'Reporte por Trabajador' },
-                  ].map((b) => (
-                    <button key={b.tipo} type="button" className="btn-reporte" data-reporte={b.tipo} onClick={() => openReport(b.tipo)}>
-                      <span className="icon">{b.icon}</span>
-                      <span>{b.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div
-                id="reporteContenedor"
-                className="reporte-contenedor"
-                style={{ display: reportVisible ? 'block' : 'none' }}
-                data-last-reporte={reportType || ''}
-              >
-                {reportVisible && reportType ? (
-                  <>
-                    {isLoadingReport ? (
-                      <div style={{ padding: 20 }}>Cargando reporte...</div>
-                    ) : (
-                      <>
-                        {reportMessage ? (
-                          <div style={{ padding: 20 }}>{reportMessage}</div>
-                        ) : (
-                          <AdminReportTable
-                            fincaId={fincaId}
-                            reportType={reportType}
-                            reportData={reportData}
-                            reportModel={reportModel}
-                            reportSource={reportSource}
-                            onNavigateToConversions={openUnitConversions}
-                          />
-                        )}
-                      </>
-                    )}
-                    <div className="reporte-exportar">
-                      <button type="button" className="btn-exportar pdf" disabled={isExportingReport || isLoadingReport} onClick={() => exportReport('pdf')}>
-                        Exportar PDF
-                      </button>
-                      <button type="button" className="btn-exportar excel" disabled={isExportingReport || isLoadingReport} onClick={() => exportReport('xlsx')}>
-                        Exportar Excel
-                      </button>
-                      <button type="button" className="btn-exportar excel" disabled={isExportingReport || isLoadingReport} onClick={() => exportReport('csv')}>
-                        Exportar CSV
-                      </button>
-                    </div>
-                  </>
-                ) : null}
-              </div>
-            </div>
+            {activeSection === 'reportes' && (
+              <AdminReports
+                fincaId={fincaId}
+                fincaNombre={dashboardFincaNombre}
+                onNavigateToConversions={openUnitConversions}
+                notify={showNotification}
+              />
+            )}
           </section>
 
           <section id="auditoria-section" className={`content-section ${activeSection === 'auditoria' ? 'active' : ''}`}>
